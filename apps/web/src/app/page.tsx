@@ -6,6 +6,7 @@ import Link from "next/link";
 import { PRODUCT, Wordmark } from "@/components/brand";
 import { AccessForm } from "@/components/landing/access-form";
 import { HeroStage } from "@/components/landing/hero-stage";
+import { InteractiveGrid } from "@/components/landing/interactive-grid";
 import { Reveal } from "@/components/landing/reveal";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
 
@@ -119,10 +120,7 @@ export default async function LandingPage() {
 
 	return (
 		<div className="bg-background relative min-h-svh overflow-x-clip">
-			<div
-				aria-hidden
-				className="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[760px]"
-			/>
+			<InteractiveGrid className="absolute inset-x-0 top-0 h-[760px] w-full" />
 
 			<header className="bg-background/75 sticky top-0 z-30 backdrop-blur-xl">
 				<nav

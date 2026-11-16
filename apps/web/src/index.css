@@ -219,20 +219,9 @@
 	animation-duration: 14s;
 }
 
-/* Faint graph paper behind the hero, fading out towards the edges. */
-.grid-bg {
-	background-image:
-		linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-		linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-	background-size: 64px 64px;
-	mask-image: radial-gradient(75% 65% at 50% 0%, #000 25%, transparent 100%);
-	animation: grid-pan 40s linear infinite;
-}
-
-@keyframes grid-pan {
-	to {
-		background-position: 64px 64px;
-	}
+/* The hero's graph paper (drawn on a canvas) fades out towards the edges. */
+.grid-fade {
+	mask-image: radial-gradient(90% 80% at 50% 0%, #000 30%, transparent 100%);
 }
 
 /* Entrance for the hero: each piece rises in, slightly after the last. */
