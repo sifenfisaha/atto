@@ -94,6 +94,7 @@ export function CommandMenu({
 					<Avatar
 						name={address.displayName}
 						seed={address.email}
+						src={address.image}
 						size={16}
 						className="rounded-[4px]"
 					/>

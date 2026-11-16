@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AtSign,
 	Globe,
+	ImagePlus,
 	Inbox,
 	MoreHorizontal,
 	Pencil,
@@ -17,6 +18,7 @@ import { Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { type MailAddress, useApp } from "@/components/app-context";
+import { AvatarEditor } from "@/components/avatar-editor";
 import { Page } from "@/components/page";
 import {
 	Avatar,
@@ -394,7 +396,7 @@ function Addresses() {
 
 	const [creating, setCreating] = useState(searchParams.get("new") === "1");
 	const [dialog, setDialog] = useState<{
-		kind: "alias" | "rename" | "delete";
+		kind: "alias" | "rename" | "delete" | "picture";
 		address: MailAddress;
 	} | null>(null);
 	const setAliases = useMutation(
@@ -485,6 +487,7 @@ function Addresses() {
 								<Avatar
 									name={address.displayName}
 									seed={address.email}
+									src={address.image}
 									size={28}
 									className="rounded-md"
 								/>
@@ -556,6 +559,12 @@ function Addresses() {
 										Add alias
 									</MenuItem>
 									<MenuItem
+										onClick={() => setDialog({ kind: "picture", address })}
+									>
+										<ImagePlus />
+										Change picture
+									</MenuItem>
+									<MenuItem
 										onClick={() => setDialog({ kind: "rename", address })}
 									>
 										<Pencil />
@@ -590,6 +599,19 @@ function Addresses() {
 				<RenameDialog
 					address={dialog.address}
 					onClose={() => setDialog(null)}
+				/>
+			) : null}
+			{dialog?.kind === "picture" ? (
+				<AvatarEditor
+					open
+					onOpenChange={(open) => !open && setDialog(null)}
+					target={{ kind: "address", id: dialog.address.id }}
+					name={dialog.address.displayName}
+					seed={dialog.address.email}
+					current={
+						addresses.find((a) => a.id === dialog.address.id)?.image ?? null
+					}
+					onChanged={() => refresh()}
 				/>
 			) : null}
 			{dialog?.kind === "delete" ? (

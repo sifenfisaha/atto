@@ -13,12 +13,13 @@ export type MailAddress = {
 	id: string;
 	email: string;
 	displayName: string;
+	image: string | null;
 	createdAt: Date;
 	usedBytes: number;
 	aliases: { name: string; domainId: string; email: string }[];
 };
 
-export type AppUser = { name: string; email: string };
+export type AppUser = { name: string; email: string; image?: string | null };
 
 export type Workspace = {
 	id: string;
@@ -46,6 +47,8 @@ export type Workspace = {
 
 type AppState = {
 	user: AppUser;
+	/** Updates the account's picture after it is changed. */
+	setUserImage: (url: string | null) => void;
 	workspace: Workspace | null;
 	addresses: MailAddress[];
 	addressesLoading: boolean;
@@ -74,12 +77,13 @@ export function isTyping(event: KeyboardEvent) {
 }
 
 export function AppProvider({
-	user,
+	user: initialUser,
 	children,
 }: {
 	user: AppUser;
 	children: React.ReactNode;
 }) {
+	const [user, setUser] = useState(initialUser);
 	const workspaceQuery = useQuery(orpc.workspace.current.queryOptions());
 	const addressQuery = useQuery(orpc.addresses.list.queryOptions());
 	const addresses = (addressQuery.data ?? []) as MailAddress[];
@@ -143,6 +147,7 @@ export function AppProvider({
 		<AppContext.Provider
 			value={{
 				user,
+				setUserImage: (image) => setUser((current) => ({ ...current, image })),
 				workspace: (workspaceQuery.data as Workspace | undefined) ?? null,
 				addresses,
 				addressesLoading: addressQuery.isPending,

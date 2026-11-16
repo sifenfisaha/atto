@@ -400,14 +400,19 @@ const AVATAR_HUES = [250, 200, 160, 130, 40, 20, 340, 290];
 export function Avatar({
 	name,
 	seed,
+	src,
 	size = 24,
 	className,
 }: {
 	name: string;
 	seed?: string;
+	/** Picture to show; falls back to initials when missing or broken. */
+	src?: string | null;
 	size?: number;
 	className?: string;
 }) {
+	// Remember a picture that failed to load, so initials show in its place.
+	const [failed, setFailed] = useState<string | null>(null);
 	let hash = 0;
 	for (const char of seed ?? name)
 		hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -419,6 +424,24 @@ export function Avatar({
 		.slice(0, 2)
 		.map((part) => part[0]?.toUpperCase())
 		.join("");
+	if (src && failed !== src) {
+		return (
+			// biome-ignore lint/performance/noImgElement: small pictures served from object storage, already sized
+			<img
+				src={src}
+				alt=""
+				width={size}
+				height={size}
+				decoding="async"
+				onError={() => setFailed(src)}
+				className={cn(
+					"bg-hover shrink-0 rounded-full object-cover select-none",
+					className,
+				)}
+				style={{ width: size, height: size }}
+			/>
+		);
+	}
 	return (
 		<span
 			aria-hidden

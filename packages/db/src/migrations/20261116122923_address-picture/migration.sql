@@ -1,0 +1,1 @@
+ALTER TABLE `mailbox` ADD `image` text;

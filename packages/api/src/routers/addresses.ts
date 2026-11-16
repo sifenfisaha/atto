@@ -59,6 +59,7 @@ export const addressesRouter = {
 				id: row.id,
 				email: row.email,
 				displayName: row.displayName,
+				image: row.image,
 				createdAt: row.createdAt,
 				usedBytes: account?.usedBytes ?? 0,
 				aliases: (account?.aliases ?? []).flatMap((alias) => {
