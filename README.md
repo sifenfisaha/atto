@@ -25,6 +25,8 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
   sending or adding anything while leaving its mail readable.
 - **Service email.** Invites and password resets are sent from `no-reply@<operator's domain>`
   through the service's own mail server. The account is created on first use.
+- **Profile pictures.** The account and each address can have a picture. It is cropped and
+  resized in the browser, checked on the server, and stored in a Cloudflare R2 bucket.
 - **Domain ownership.** A domain only becomes active on the mail server after its owner
   publishes a verification record in DNS.
 

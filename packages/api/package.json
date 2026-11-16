@@ -13,11 +13,12 @@
 		"@mail/auth": "workspace:*",
 		"@mail/db": "workspace:*",
 		"@mail/jmap": "workspace:*",
-		"drizzle-orm": "catalog:",
 		"@orpc/client": "catalog:",
 		"@orpc/openapi": "catalog:",
 		"@orpc/server": "catalog:",
 		"@orpc/zod": "catalog:",
+		"aws4fetch": "^1.0.20",
+		"drizzle-orm": "catalog:",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

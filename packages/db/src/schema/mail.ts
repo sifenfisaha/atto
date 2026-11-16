@@ -27,6 +27,8 @@ export const mailbox = sqliteTable(
 		}),
 		email: text("email").notNull(),
 		displayName: text("display_name").notNull(),
+		/** Public URL of the address's picture, when one was uploaded. */
+		image: text("image"),
 		/** Account id on the mail server. */
 		accountId: text("account_id").notNull(),
 		/** Encrypted mail server password. */

@@ -6,6 +6,7 @@ import {
 	AtSign,
 	Check,
 	ChevronsUpDown,
+	CircleUser,
 	Folder as FolderIcon,
 	Globe,
 	LogOut,
@@ -28,6 +29,7 @@ import { customFolders, folderSlug, SYSTEM_VIEWS } from "@/lib/folders";
 import { orpc } from "@/utils/orpc";
 
 import { useApp } from "./app-context";
+import { AvatarEditor } from "./avatar-editor";
 import {
 	Avatar,
 	Button,
@@ -152,6 +154,7 @@ function NewFolderDialog({
 export function Sidebar({ className }: { className?: string }) {
 	const {
 		user,
+		setUserImage,
 		workspace,
 		addresses,
 		mailbox,
@@ -165,6 +168,7 @@ export function Sidebar({ className }: { className?: string }) {
 	const router = useRouter();
 	const { resolvedTheme, setTheme } = useTheme();
 	const [newFolder, setNewFolder] = useState(false);
+	const [editingPicture, setEditingPicture] = useState(false);
 	const mod = useModKey();
 	const close = () => setSidebarOpen(false);
 
@@ -192,6 +196,7 @@ export function Sidebar({ className }: { className?: string }) {
 						<Avatar
 							name={mailbox?.displayName ?? user.name}
 							seed={mailbox?.email ?? user.email}
+							src={mailbox ? mailbox.image : user.image}
 							size={20}
 							className="rounded-[5px]"
 						/>
@@ -213,6 +218,7 @@ export function Sidebar({ className }: { className?: string }) {
 								<Avatar
 									name={address.displayName}
 									seed={address.email}
+									src={address.image}
 									size={18}
 									className="rounded-[5px]"
 								/>
@@ -333,7 +339,12 @@ export function Sidebar({ className }: { className?: string }) {
 
 			<Menu>
 				<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-10 items-center gap-2 rounded-md px-1.5 text-left max-md:h-12">
-					<Avatar name={user.name} seed={user.email} size={22} />
+					<Avatar
+						name={user.name}
+						seed={user.email}
+						src={user.image}
+						size={22}
+					/>
 					<span className="min-w-0 flex-1">
 						<span className="block truncate text-[12.5px] leading-tight">
 							{user.name}
@@ -347,6 +358,10 @@ export function Sidebar({ className }: { className?: string }) {
 				</MenuTrigger>
 				<MenuContent side="top" className="w-56">
 					<MenuLabel>{user.email}</MenuLabel>
+					<MenuItem onClick={() => setEditingPicture(true)}>
+						<CircleUser />
+						Profile picture
+					</MenuItem>
 					<MenuItem
 						onClick={() =>
 							setTheme(resolvedTheme === "dark" ? "light" : "dark")
@@ -370,6 +385,15 @@ export function Sidebar({ className }: { className?: string }) {
 			</Menu>
 
 			<NewFolderDialog open={newFolder} onOpenChange={setNewFolder} />
+			<AvatarEditor
+				open={editingPicture}
+				onOpenChange={setEditingPicture}
+				target={{ kind: "user" }}
+				name={user.name}
+				seed={user.email}
+				current={user.image ?? null}
+				onChanged={setUserImage}
+			/>
 		</aside>
 	);
 }

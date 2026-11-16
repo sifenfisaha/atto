@@ -109,6 +109,11 @@ as a direct `ENV.SOMETHING` reference to a non-secret value.
 `NODE_ENV`, `PORT`, `HOSTNAME`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `DATABASE_URL`,
 `STALWART_URL`, `STALWART_ADMIN_USER`, `STALWART_ADMIN_PASSWORD`
 
+Optional, for profile pictures (a Cloudflare R2 bucket with public access enabled):
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`.
+Without them the app runs normally and picture uploads are switched off. Pictures live in the
+bucket, not on the server, so the nightly backup does not include them.
+
 `BETTER_AUTH_SECRET` also encrypts the stored mailbox passwords. If it is lost or changed, the app
 can no longer open existing addresses. Keep a copy of `.env.production` somewhere safe.
 
