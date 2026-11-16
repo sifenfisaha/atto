@@ -15,14 +15,19 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
 - **Stalwart** stores all mail. Each address (`info@example.com`) is an account on it.
 - **The app** signs in to those accounts on your behalf. It generates each account's password and
   keeps it encrypted in SQLite, so you only ever sign in to the app.
-- **One owner.** The first person to open the app creates the owner account; sign-up is closed
-  after that.
+- **Workspaces.** Every account has its own workspace holding its domains and addresses, and
+  every query is scoped to it, so one customer can never reach another's data.
+- **Invite only.** The first person to sign up sets the service up and becomes its operator.
+  After that, sign-up needs a personal invite link, which the operator creates on the Invites
+  page. The landing page collects access requests.
+- **Domain ownership.** A domain only becomes active on the mail server after its owner
+  publishes a verification record in DNS.
 
 | Path                  | What it is                                                              |
 | --------------------- | ----------------------------------------------------------------------- |
 | `apps/web`            | Next.js app: inbox, reader, composer, Addresses, Domains                |
 | `packages/jmap`       | JMAP client: reading, sending and filing mail, plus Stalwart management |
-| `packages/api`        | oRPC routers (`mail`, `addresses`, `domains`) and the DNS checker       |
+| `packages/api`        | oRPC routers, workspace scoping, plan limits and the DNS checker        |
 | `packages/auth`       | Better Auth configuration (single owner)                                |
 | `packages/db`         | Drizzle schema and SQLite client                                        |
 | `packages/ui`         | shadcn/ui primitives from the scaffold                                  |
@@ -86,6 +91,11 @@ commands, and what is still open.
 
 ## Not built yet
 
+- Team members: a workspace has one login today; separate logins per person are not built.
+- Billing and paid plans. Limits per plan live in `packages/api/src/plans.ts`.
+- Email verification and password reset for accounts.
+- Sending limits per address and other abuse controls.
+- Terms of service and a privacy policy, which a public launch needs.
 - Rich-text composing (messages are sent as plain text), signatures, contact autocomplete.
 - Filters and rules, snooze, scheduled send, vacation replies.
 - Connection details and app passwords for phone and desktop mail apps.

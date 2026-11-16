@@ -8,9 +8,10 @@ import {
 } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth";
+import { workspace } from "./workspace";
 
 /**
- * A mail address the user owns. Each one is an account on the mail server;
+ * A mail address in a workspace. Each one is an account on the mail server;
  * the app keeps its generated password (encrypted) to open sessions for it.
  */
 export const mailbox = sqliteTable(
@@ -20,6 +21,10 @@ export const mailbox = sqliteTable(
 		userId: text("user_id")
 			.notNull()
 			.references(() => user.id, { onDelete: "cascade" }),
+		/** Null only for rows created before workspaces existed; backfilled at startup. */
+		workspaceId: text("workspace_id").references(() => workspace.id, {
+			onDelete: "cascade",
+		}),
 		email: text("email").notNull(),
 		displayName: text("display_name").notNull(),
 		/** Account id on the mail server. */

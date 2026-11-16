@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: { default: "Mail", template: "%s · Mail" },
-	description: "Private, self-hosted mail for your own domain.",
+	title: { default: "Seefun Mail", template: "%s · Seefun Mail" },
+	description: "Email on your own domain, in a fast, quiet inbox.",
 };
 
 export const viewport: Viewport = {

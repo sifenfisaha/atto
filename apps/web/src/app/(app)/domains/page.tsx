@@ -331,6 +331,109 @@ function DomainCard({ domain }: { domain: DomainData }) {
 	);
 }
 
+/** A claimed domain that still has to be proven: shows the one record to add. */
+function PendingDomainCard({ domain }: { domain: DomainData }) {
+	const queryClient = useQueryClient();
+	const refresh = () =>
+		Promise.all([
+			queryClient.invalidateQueries({ queryKey: orpc.domains.key() }),
+			queryClient.invalidateQueries({ queryKey: orpc.workspace.key() }),
+		]);
+	const verify = useMutation(
+		orpc.domains.verify.mutationOptions({
+			onSuccess: async ({ active }) => {
+				if (active) {
+					await refresh();
+					toast.success(`${domain.name} is verified`);
+				} else {
+					toast.error(
+						"The record is not visible yet. DNS changes can take a few minutes; try again shortly.",
+					);
+				}
+			},
+			onError: (error) => toast.error(error.message),
+		}),
+	);
+	const remove = useMutation(
+		orpc.domains.remove.mutationOptions({
+			onSuccess: () => refresh(),
+			onError: (error) => toast.error(error.message),
+		}),
+	);
+	const record = domain.verification;
+
+	return (
+		<section className="border-border flex flex-col gap-5 rounded-xl border p-5 md:p-6">
+			<header className="flex items-center gap-3">
+				<div className="border-border bg-hover text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border">
+					<Globe className="size-4" />
+				</div>
+				<div className="min-w-0 flex-1">
+					<div className="flex flex-wrap items-center gap-2">
+						<h2 className="truncate text-[15px] font-semibold tracking-tight">
+							{domain.name}
+						</h2>
+						<Badge tone="warning" dot>
+							Ownership not verified
+						</Badge>
+					</div>
+					<p className="text-muted-foreground text-[12.5px]">
+						Add this record at your DNS provider to prove the domain is yours.
+					</p>
+				</div>
+				<Button
+					variant="primary"
+					loading={verify.isPending}
+					onClick={() => verify.mutate({ id: domain.id })}
+				>
+					Verify
+				</Button>
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={`Remove ${domain.name}`}
+					loading={remove.isPending}
+					onClick={() => remove.mutate({ id: domain.id })}
+				>
+					{remove.isPending ? null : <Trash2 />}
+				</Button>
+			</header>
+
+			<div className="border-border overflow-hidden rounded-lg border">
+				<div className="border-border bg-hover text-muted-foreground grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)] gap-3 border-b px-4 py-2 text-[12px] font-medium max-md:hidden">
+					<span>Type</span>
+					<span>Name</span>
+					<span>Value</span>
+				</div>
+				<div className="grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-3 px-4 py-2.5 max-md:grid-cols-1 max-md:gap-1">
+					<span className="font-mono text-[12px] font-medium">
+						{record.type}
+					</span>
+					<div className="flex min-w-0 items-center gap-1">
+						<span className="truncate font-mono text-[12px]">
+							{record.host}
+						</span>
+						<CopyButton value={record.host} label="name" />
+					</div>
+					<div className="flex min-w-0 items-center gap-1">
+						<span
+							className="truncate font-mono text-[12px]"
+							title={record.value}
+						>
+							{record.value}
+						</span>
+						<CopyButton value={record.value} label="value" />
+					</div>
+				</div>
+			</div>
+			<p className="text-subtle text-[12.5px]">
+				Once it is verified you will get the records that route mail for{" "}
+				{domain.name} to your inbox.
+			</p>
+		</section>
+	);
+}
+
 function NewDomainDialog({
 	open,
 	onOpenChange,
@@ -344,6 +447,7 @@ function NewDomainDialog({
 		orpc.domains.create.mutationOptions({
 			onSuccess: async () => {
 				await queryClient.invalidateQueries({ queryKey: orpc.domains.key() });
+				await queryClient.invalidateQueries({ queryKey: orpc.workspace.key() });
 				setName("");
 				onOpenChange(false);
 			},
@@ -355,7 +459,7 @@ function NewDomainDialog({
 			open={open}
 			onOpenChange={onOpenChange}
 			title="Add domain"
-			description="Use a domain you own. You will get the DNS records to add at your registrar."
+			description="Use a domain you own. First you prove it is yours with one DNS record, then you get the records that route its mail here."
 		>
 			<form
 				onSubmit={(event) => {
@@ -402,7 +506,7 @@ export default function DomainsPage() {
 	return (
 		<Page
 			title="Domains"
-			description="The domains this server handles mail for, and the DNS records each one needs."
+			description="Your domains, and the DNS records each one needs."
 			action={
 				<Button variant="primary" onClick={() => setCreating(true)}>
 					<Plus />
@@ -438,9 +542,13 @@ export default function DomainsPage() {
 					/>
 				</div>
 			) : (
-				domains.data.map((domain) => (
-					<DomainCard key={domain.id} domain={domain} />
-				))
+				domains.data.map((domain) =>
+					domain.active ? (
+						<DomainCard key={domain.id} domain={domain} />
+					) : (
+						<PendingDomainCard key={domain.id} domain={domain} />
+					),
+				)
 			)}
 			<NewDomainDialog open={creating} onOpenChange={setCreating} />
 		</Page>

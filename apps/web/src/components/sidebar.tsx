@@ -13,6 +13,7 @@ import {
 	Moon,
 	Plus,
 	Search,
+	ShieldCheck,
 	SquarePen,
 	Sun,
 } from "lucide-react";
@@ -151,6 +152,7 @@ function NewFolderDialog({
 export function Sidebar({ className }: { className?: string }) {
 	const {
 		user,
+		workspace,
 		addresses,
 		mailbox,
 		selectMailbox,
@@ -311,16 +313,30 @@ export function Sidebar({ className }: { className?: string }) {
 						active={pathname === "/domains"}
 						onNavigate={close}
 					/>
+					{workspace?.isOperator ? (
+						<NavItem
+							href="/admin"
+							icon={ShieldCheck}
+							label="Invites"
+							active={pathname === "/admin"}
+							onNavigate={close}
+						/>
+					) : null}
 				</div>
 			</nav>
 
 			<Menu>
-				<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-9 items-center gap-2 rounded-md px-1.5 text-left">
+				<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-10 items-center gap-2 rounded-md px-1.5 text-left">
 					<Avatar name={user.name} seed={user.email} size={22} />
 					<span className="min-w-0 flex-1">
 						<span className="block truncate text-[12.5px] leading-tight">
 							{user.name}
 						</span>
+						{workspace ? (
+							<span className="text-subtle block truncate text-[11.5px] leading-tight">
+								{workspace.name}
+							</span>
+						) : null}
 					</span>
 				</MenuTrigger>
 				<MenuContent side="top" className="w-56">

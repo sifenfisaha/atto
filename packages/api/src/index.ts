@@ -1,5 +1,11 @@
+import {
+	platformAdmin,
+	workspace,
+	workspaceMember,
+} from "@mail/db/schema/workspace";
 import { JmapError } from "@mail/jmap/client";
 import { ORPCError, os } from "@orpc/server";
+import { asc, eq } from "drizzle-orm";
 
 import type { Context } from "./context";
 
@@ -41,3 +47,51 @@ const requireAuth = o.middleware(async ({ context, next }) => {
 });
 
 export const protectedProcedure = publicProcedure.use(requireAuth);
+
+/**
+ * Resolves the caller's workspace. Everything a customer can see or change
+ * goes through this, so one workspace can never reach another's data.
+ */
+export const workspaceProcedure = protectedProcedure.use(
+	async ({ context, next }) => {
+		const [membership] = await context.db
+			.select({
+				id: workspace.id,
+				name: workspace.name,
+				plan: workspace.plan,
+				role: workspaceMember.role,
+			})
+			.from(workspaceMember)
+			.innerJoin(workspace, eq(workspace.id, workspaceMember.workspaceId))
+			.where(eq(workspaceMember.userId, context.session.user.id))
+			.orderBy(asc(workspaceMember.createdAt))
+			.limit(1);
+		if (!membership) {
+			throw new ORPCError("FORBIDDEN", {
+				message: "This account is not part of a workspace",
+			});
+		}
+		return next({ context: { workspace: membership } });
+	},
+);
+
+export async function isPlatformAdmin(db: Context["db"], userId: string) {
+	const [row] = await db
+		.select({ userId: platformAdmin.userId })
+		.from(platformAdmin)
+		.where(eq(platformAdmin.userId, userId))
+		.limit(1);
+	return Boolean(row);
+}
+
+/** For operating the service itself: invites and the waitlist. */
+export const adminProcedure = protectedProcedure.use(
+	async ({ context, next }) => {
+		if (!(await isPlatformAdmin(context.db, context.session.user.id))) {
+			throw new ORPCError("FORBIDDEN", {
+				message: "Only the service operator can do this",
+			});
+		}
+		return next();
+	},
+);

@@ -1,20 +1,21 @@
-import { user } from "@mail/db/schema/auth";
 import { mailbox } from "@mail/db/schema/mail";
+import { domain } from "@mail/db/schema/workspace";
 import {
 	createAccount,
 	deleteAccount,
 	listAccounts,
-	listDomains,
 	setAliases,
 	setDisplayName,
 } from "@mail/jmap/admin";
 import { generatePassword, sealSecret } from "@mail/jmap/crypto";
 import { ORPCError } from "@orpc/server";
-import { asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, isNotNull } from "drizzle-orm";
 import { z } from "zod";
 
-import { protectedProcedure, publicProcedure } from "../index";
-import { adminClient, findMailbox } from "../mail";
+import type { Context } from "../context";
+import { workspaceProcedure } from "../index";
+import { adminClient, findWorkspaceMailbox } from "../mail";
+import { planFor } from "../plans";
 
 const localPart = z
 	.string()
@@ -25,30 +26,31 @@ const localPart = z
 		"Use letters, numbers, dots, dashes or underscores",
 	);
 
-export const setupRouter = {
-	/** Whether the owner account exists yet (decides sign-up vs sign-in). */
-	status: publicProcedure.handler(async ({ context }) => {
-		const [row] = await context.db.select({ value: count() }).from(user);
-		return { hasOwner: (row?.value ?? 0) > 0 };
-	}),
-};
+/** The workspace's active domains: the only ones it may create addresses on. */
+async function activeDomains(db: Context["db"], workspaceId: string) {
+	return db
+		.select()
+		.from(domain)
+		.where(
+			and(eq(domain.workspaceId, workspaceId), isNotNull(domain.serverId)),
+		);
+}
 
 export const addressesRouter = {
-	list: protectedProcedure.handler(async ({ context }) => {
+	list: workspaceProcedure.handler(async ({ context }) => {
 		const rows = await context.db
 			.select()
 			.from(mailbox)
-			.where(eq(mailbox.userId, context.session.user.id))
+			.where(eq(mailbox.workspaceId, context.workspace.id))
 			.orderBy(asc(mailbox.sortOrder), asc(mailbox.createdAt));
 		if (rows.length === 0) return [];
 
 		// Aliases and usage live on the mail server; degrade gracefully without it.
-		const admin = adminClient(context.mail);
 		const [accounts, domains] = await Promise.all([
-			listAccounts(admin).catch(() => []),
-			listDomains(admin).catch(() => []),
+			listAccounts(adminClient(context.mail)).catch(() => []),
+			activeDomains(context.db, context.workspace.id),
 		]);
-		const domainName = new Map(domains.map((d) => [d.id, d.name]));
+		const byServerId = new Map(domains.map((d) => [d.serverId, d]));
 
 		return rows.map((row) => {
 			const account = accounts.find((a) => a.id === row.accountId);
@@ -58,16 +60,23 @@ export const addressesRouter = {
 				displayName: row.displayName,
 				createdAt: row.createdAt,
 				usedBytes: account?.usedBytes ?? 0,
-				aliases: (account?.aliases ?? []).map((alias) => ({
-					name: alias.name,
-					domainId: alias.domainId,
-					email: `${alias.name}@${domainName.get(alias.domainId) ?? "?"}`,
-				})),
+				aliases: (account?.aliases ?? []).flatMap((alias) => {
+					const owner = byServerId.get(alias.domainId);
+					return owner
+						? [
+								{
+									name: alias.name,
+									domainId: owner.id,
+									email: `${alias.name}@${owner.name}`,
+								},
+							]
+						: [];
+				}),
 			};
 		});
 	}),
 
-	create: protectedProcedure
+	create: workspaceProcedure
 		.input(
 			z.object({
 				name: localPart,
@@ -76,20 +85,32 @@ export const addressesRouter = {
 			}),
 		)
 		.handler(async ({ context, input }) => {
-			const admin = adminClient(context.mail);
-			const domain = (await listDomains(admin)).find(
-				(d) => d.id === input.domainId,
-			);
-			if (!domain)
+			const plan = planFor(context.workspace.plan);
+			const [used] = await context.db
+				.select({ value: count() })
+				.from(mailbox)
+				.where(eq(mailbox.workspaceId, context.workspace.id));
+			if ((used?.value ?? 0) >= plan.maxAddresses) {
+				throw new ORPCError("FORBIDDEN", {
+					message: `Your plan includes ${plan.maxAddresses} addresses. Remove one, or use an alias instead.`,
+				});
+			}
+
+			const owner = (
+				await activeDomains(context.db, context.workspace.id)
+			).find((d) => d.id === input.domainId);
+			if (!owner?.serverId)
 				throw new ORPCError("NOT_FOUND", { message: "Domain not found" });
 
-			const email = `${input.name}@${domain.name}`;
+			const admin = adminClient(context.mail);
+			const email = `${input.name}@${owner.name}`;
 			const password = generatePassword();
 			const accountId = await createAccount(admin, {
 				name: input.name,
-				domainId: domain.id,
+				domainId: owner.serverId,
 				displayName: input.displayName,
 				password,
+				quotaBytes: plan.storageBytes,
 			});
 
 			const id = crypto.randomUUID();
@@ -97,6 +118,7 @@ export const addressesRouter = {
 				await context.db.insert(mailbox).values({
 					id,
 					userId: context.session.user.id,
+					workspaceId: context.workspace.id,
 					email,
 					displayName: input.displayName,
 					accountId,
@@ -110,7 +132,7 @@ export const addressesRouter = {
 			return { id, email };
 		}),
 
-	rename: protectedProcedure
+	rename: workspaceProcedure
 		.input(
 			z.object({
 				id: z.string(),
@@ -118,9 +140,9 @@ export const addressesRouter = {
 			}),
 		)
 		.handler(async ({ context, input }) => {
-			const row = await findMailbox(
+			const row = await findWorkspaceMailbox(
 				context.db,
-				context.session.user.id,
+				context.workspace.id,
 				input.id,
 			);
 			await setDisplayName(
@@ -134,7 +156,7 @@ export const addressesRouter = {
 				.where(eq(mailbox.id, row.id));
 		}),
 
-	setAliases: protectedProcedure
+	setAliases: workspaceProcedure
 		.input(
 			z.object({
 				id: z.string(),
@@ -144,21 +166,29 @@ export const addressesRouter = {
 			}),
 		)
 		.handler(async ({ context, input }) => {
-			const row = await findMailbox(
+			const row = await findWorkspaceMailbox(
 				context.db,
-				context.session.user.id,
+				context.workspace.id,
 				input.id,
 			);
-			await setAliases(adminClient(context.mail), row.accountId, input.aliases);
+			const domains = await activeDomains(context.db, context.workspace.id);
+			// An alias may only sit on one of the workspace's own domains.
+			const aliases = input.aliases.map((alias) => {
+				const owner = domains.find((d) => d.id === alias.domainId);
+				if (!owner?.serverId)
+					throw new ORPCError("NOT_FOUND", { message: "Domain not found" });
+				return { name: alias.name, domainId: owner.serverId };
+			});
+			await setAliases(adminClient(context.mail), row.accountId, aliases);
 		}),
 
 	/** Deletes the address and all of its mail from the server. */
-	remove: protectedProcedure
+	remove: workspaceProcedure
 		.input(z.object({ id: z.string() }))
 		.handler(async ({ context, input }) => {
-			const row = await findMailbox(
+			const row = await findWorkspaceMailbox(
 				context.db,
-				context.session.user.id,
+				context.workspace.id,
 				input.id,
 			);
 			await deleteAccount(adminClient(context.mail), row.accountId);

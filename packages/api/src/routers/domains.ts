@@ -1,28 +1,45 @@
+import { mailbox } from "@mail/db/schema/mail";
+import { domain } from "@mail/db/schema/workspace";
 import {
 	createDomain,
 	type DnsRecord,
 	deleteDomain,
-	listAccounts,
 	listDomains,
 	setCatchAll,
 } from "@mail/jmap/admin";
+import { JmapError } from "@mail/jmap/client";
 import { ORPCError } from "@orpc/server";
+import { and, asc, count, eq, like } from "drizzle-orm";
 import { z } from "zod";
 
-import { checkRecords } from "../dns";
-import { protectedProcedure } from "../index";
+import type { Context } from "../context";
+import { checkRecords, hasTxtRecord } from "../dns";
+import { workspaceProcedure } from "../index";
 import { adminClient } from "../mail";
+import { planFor, VERIFY_LABEL, verifyValue } from "../plans";
 
-/** Stalwart's zone omits the address record for the mail host itself. */
-function withHostRecord(
+const inside = (name: string, domainName: string) =>
+	name === domainName || name.endsWith(`.${domainName}`);
+
+/**
+ * The records a customer publishes for their domain. The mail server's zone
+ * also lists records for its own hostname; those belong to the service, so
+ * they are only shown when the hostname is inside the customer's domain.
+ */
+function customerRecords(
 	mailHost: string | null,
-	domain: string,
+	domainName: string,
 	records: DnsRecord[],
-): DnsRecord[] {
-	if (!mailHost) return records;
-	const host = mailHost.endsWith(`.${domain}`)
-		? mailHost.slice(0, -domain.length - 1)
-		: mailHost;
+) {
+	// Autoconfig and MTA-STS records need HTTPS endpoints on the customer's
+	// domain that the service does not provide, so they are not offered.
+	const own = records.filter(
+		(record) =>
+			inside(record.name, domainName) &&
+			(record.required || record.purpose === "TLS reporting"),
+	);
+	if (!mailHost || !inside(mailHost, domainName)) return own;
+	const host = mailHost.slice(0, -domainName.length - 1);
 	return [
 		{
 			name: mailHost,
@@ -32,44 +49,177 @@ function withHostRecord(
 			priority: null,
 			purpose: "Mail server address",
 			required: true,
-		},
-		...records,
+		} satisfies DnsRecord,
+		...own,
 	];
 }
 
+async function findDomain(db: Context["db"], workspaceId: string, id: string) {
+	const [row] = await db
+		.select()
+		.from(domain)
+		.where(and(eq(domain.id, id), eq(domain.workspaceId, workspaceId)))
+		.limit(1);
+	if (!row) throw new ORPCError("NOT_FOUND", { message: "Domain not found" });
+	return row;
+}
+
+const addressCount = async (
+	db: Context["db"],
+	workspaceId: string,
+	domainName: string,
+) => {
+	const [row] = await db
+		.select({ value: count() })
+		.from(mailbox)
+		.where(
+			and(
+				eq(mailbox.workspaceId, workspaceId),
+				like(mailbox.email, `%@${domainName}`),
+			),
+		);
+	return row?.value ?? 0;
+};
+
 export const domainsRouter = {
-	list: protectedProcedure.handler(async ({ context }) => {
-		const admin = adminClient(context.mail);
-		const [domains, accounts] = await Promise.all([
-			listDomains(admin),
-			listAccounts(admin),
-		]);
-		return domains.map((domain) => ({
-			id: domain.id,
-			name: domain.name,
-			enabled: domain.enabled,
-			catchAllAddress: domain.catchAllAddress,
-			createdAt: domain.createdAt,
-			mailHost: domain.mailHost,
-			addressCount: accounts.filter((a) => a.domainId === domain.id && !a.admin)
-				.length,
-			records: withHostRecord(domain.mailHost, domain.name, domain.records),
-		}));
+	list: workspaceProcedure.handler(async ({ context }) => {
+		const rows = await context.db
+			.select()
+			.from(domain)
+			.where(eq(domain.workspaceId, context.workspace.id))
+			.orderBy(asc(domain.createdAt));
+		if (rows.length === 0) return [];
+
+		const live = rows.some((row) => row.serverId)
+			? await listDomains(adminClient(context.mail))
+			: [];
+
+		return Promise.all(
+			rows.map(async (row) => {
+				const server = live.find((d) => d.id === row.serverId);
+				return {
+					id: row.id,
+					name: row.name,
+					createdAt: row.createdAt,
+					/** Active on the mail server. Until then only the ownership record matters. */
+					active: Boolean(server),
+					verification: {
+						type: "TXT" as const,
+						host: VERIFY_LABEL,
+						name: `${VERIFY_LABEL}.${row.name}`,
+						value: verifyValue(row.verifyToken),
+					},
+					catchAllAddress: server?.catchAllAddress ?? null,
+					mailHost: server?.mailHost ?? null,
+					addressCount: await addressCount(
+						context.db,
+						context.workspace.id,
+						row.name,
+					),
+					records: server
+						? customerRecords(server.mailHost, row.name, server.records)
+						: [],
+				};
+			}),
+		);
 	}),
 
-	/** Looks up every expected record in public DNS. */
-	check: protectedProcedure
+	/** Claims a domain. It stays inactive until ownership is verified. */
+	create: workspaceProcedure
+		.input(
+			z.object({
+				name: z
+					.string()
+					.trim()
+					.toLowerCase()
+					.regex(
+						/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/,
+						"Enter a domain like example.com",
+					),
+			}),
+		)
+		.handler(async ({ context, input }) => {
+			const plan = planFor(context.workspace.plan);
+			const [used] = await context.db
+				.select({ value: count() })
+				.from(domain)
+				.where(eq(domain.workspaceId, context.workspace.id));
+			if ((used?.value ?? 0) >= plan.maxDomains) {
+				throw new ORPCError("FORBIDDEN", {
+					message: `Your plan includes ${plan.maxDomains} domains.`,
+				});
+			}
+			const [taken] = await context.db
+				.select({ id: domain.id })
+				.from(domain)
+				.where(eq(domain.name, input.name))
+				.limit(1);
+			if (taken) {
+				throw new ORPCError("CONFLICT", {
+					message: `${input.name} is already set up here. If it is yours, contact support.`,
+				});
+			}
+			const id = crypto.randomUUID();
+			await context.db.insert(domain).values({
+				id,
+				workspaceId: context.workspace.id,
+				name: input.name,
+				verifyToken: crypto.randomUUID().replaceAll("-", ""),
+			});
+			return { id };
+		}),
+
+	/** Checks the ownership record and, when it is there, activates the domain. */
+	verify: workspaceProcedure
 		.input(z.object({ id: z.string() }))
 		.handler(async ({ context, input }) => {
-			const domain = (await listDomains(adminClient(context.mail))).find(
-				(d) => d.id === input.id,
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			if (row.serverId) return { active: true };
+
+			const proven = await hasTxtRecord(
+				`${VERIFY_LABEL}.${row.name}`,
+				verifyValue(row.verifyToken),
 			);
-			if (!domain)
-				throw new ORPCError("NOT_FOUND", { message: "Domain not found" });
-			const records = withHostRecord(
-				domain.mailHost,
-				domain.name,
-				domain.records,
+			if (!proven) return { active: false };
+
+			const admin = adminClient(context.mail);
+			let serverId: string;
+			try {
+				serverId = await createDomain(admin, row.name);
+			} catch (error) {
+				// Left over on the mail server from an earlier attempt: adopt it.
+				const existing =
+					error instanceof JmapError && error.status === 409
+						? (await listDomains(admin)).find((d) => d.name === row.name)
+						: undefined;
+				if (!existing) throw error;
+				serverId = existing.id;
+			}
+			await context.db
+				.update(domain)
+				.set({ serverId, verifiedAt: new Date() })
+				.where(eq(domain.id, row.id));
+			return { active: true };
+		}),
+
+	/** Looks up every expected record in public DNS. */
+	check: workspaceProcedure
+		.input(z.object({ id: z.string() }))
+		.handler(async ({ context, input }) => {
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			const server = row.serverId
+				? (await listDomains(adminClient(context.mail))).find(
+						(d) => d.id === row.serverId,
+					)
+				: undefined;
+			if (!server)
+				throw new ORPCError("NOT_FOUND", {
+					message: "Domain is not active yet",
+				});
+			const records = customerRecords(
+				server.mailHost,
+				row.name,
+				server.records,
 			);
 			const statuses = await checkRecords(records);
 			const required = records
@@ -84,40 +234,48 @@ export const domainsRouter = {
 			};
 		}),
 
-	create: protectedProcedure
-		.input(
-			z.object({
-				name: z
-					.string()
-					.trim()
-					.toLowerCase()
-					.regex(
-						/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/,
-						"Enter a domain like example.com",
-					),
-			}),
-		)
-		.handler(async ({ context, input }) => {
-			const id = await createDomain(adminClient(context.mail), input.name);
-			return { id };
-		}),
-
-	setCatchAll: protectedProcedure
+	setCatchAll: workspaceProcedure
 		.input(z.object({ id: z.string(), address: z.email().nullable() }))
 		.handler(async ({ context, input }) => {
-			await setCatchAll(adminClient(context.mail), input.id, input.address);
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			if (!row.serverId)
+				throw new ORPCError("NOT_FOUND", {
+					message: "Domain is not active yet",
+				});
+			if (input.address) {
+				// Only one of the workspace's own addresses on this domain can catch its mail.
+				const [target] = await context.db
+					.select({ id: mailbox.id })
+					.from(mailbox)
+					.where(
+						and(
+							eq(mailbox.workspaceId, context.workspace.id),
+							eq(mailbox.email, input.address),
+						),
+					)
+					.limit(1);
+				if (!target || !input.address.endsWith(`@${row.name}`)) {
+					throw new ORPCError("BAD_REQUEST", {
+						message: "Choose one of your addresses on this domain",
+					});
+				}
+			}
+			await setCatchAll(adminClient(context.mail), row.serverId, input.address);
 		}),
 
-	remove: protectedProcedure
+	remove: workspaceProcedure
 		.input(z.object({ id: z.string() }))
 		.handler(async ({ context, input }) => {
-			const admin = adminClient(context.mail);
-			const accounts = await listAccounts(admin);
-			if (accounts.some((a) => a.domainId === input.id)) {
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			if (
+				(await addressCount(context.db, context.workspace.id, row.name)) > 0
+			) {
 				throw new ORPCError("CONFLICT", {
 					message: "Remove the addresses on this domain before removing it",
 				});
 			}
-			await deleteDomain(admin, input.id);
+			if (row.serverId)
+				await deleteDomain(adminClient(context.mail), row.serverId);
+			await context.db.delete(domain).where(eq(domain.id, row.id));
 		}),
 };

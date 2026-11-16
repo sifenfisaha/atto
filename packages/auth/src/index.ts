@@ -1,17 +1,47 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Database } from "@mail/db";
 import * as schema from "@mail/db/schema/auth";
+import {
+	invite,
+	platformAdmin,
+	workspace,
+	workspaceMember,
+} from "@mail/db/schema/workspace";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { count } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 
 export type AuthConfig = {
 	BETTER_AUTH_URL: string;
 	BETTER_AUTH_SECRET: string;
 };
 
+/** The invite token sent with a sign-up request, if any. */
+function inviteTokenFrom(context: unknown): string | null {
+	const ctx = context as {
+		body?: { inviteToken?: unknown };
+		headers?: Headers;
+		request?: Request;
+	} | null;
+	const token =
+		ctx?.body?.inviteToken ??
+		ctx?.headers?.get?.("x-invite-token") ??
+		ctx?.request?.headers.get("x-invite-token");
+	return typeof token === "string" && token ? token : null;
+}
+
 export function createAuth(env: AuthConfig, database: Database) {
+	const findInvite = async (email: string, token: string | null) => {
+		if (!token) return null;
+		const [row] = await database
+			.select()
+			.from(invite)
+			.where(and(eq(invite.token, token), isNull(invite.usedAt)))
+			.limit(1);
+		return row && row.email.toLowerCase() === email.toLowerCase() ? row : null;
+	};
+
 	return betterAuth({
 		database: drizzleAdapter(database, {
 			provider: "sqlite",
@@ -22,17 +52,46 @@ export function createAuth(env: AuthConfig, database: Database) {
 		databaseHooks: {
 			user: {
 				create: {
-					// This is a single-owner install: only the first account can register.
-					before: async () => {
+					// Sign-up is by invitation. The one exception is the very first
+					// account, which sets the service up and becomes its operator.
+					before: async (user, context) => {
 						const [row] = await database
 							.select({ value: count() })
 							.from(schema.user);
-						if ((row?.value ?? 0) > 0) {
+						if ((row?.value ?? 0) === 0) return;
+						if (!(await findInvite(user.email, inviteTokenFrom(context)))) {
 							throw new APIError("FORBIDDEN", {
 								message:
-									"This mail server already has an owner. Sign in instead.",
+									"Sign-up is by invitation. Use the link from your invite, with the email address it was sent to.",
 							});
 						}
+					},
+					// Every account gets its own workspace to hold its domains and addresses.
+					after: async (user, context) => {
+						const [row] = await database
+							.select({ value: count() })
+							.from(schema.user);
+						if ((row?.value ?? 0) === 1) {
+							await database
+								.insert(platformAdmin)
+								.values({ userId: user.id })
+								.onConflictDoNothing();
+						}
+						const used = await findInvite(user.email, inviteTokenFrom(context));
+						if (used) {
+							await database
+								.update(invite)
+								.set({ usedAt: new Date() })
+								.where(eq(invite.id, used.id));
+						}
+						const workspaceId = crypto.randomUUID();
+						await database.insert(workspace).values({
+							id: workspaceId,
+							name: `${user.name.trim() || "My"} workspace`,
+						});
+						await database
+							.insert(workspaceMember)
+							.values({ workspaceId, userId: user.id, role: "owner" });
 					},
 				},
 			},
