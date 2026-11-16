@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "Seefun Mail",
-		short_name: "Seefun Mail",
+		name: "Atto",
+		short_name: "Atto",
 		description: "Email on your own domain, in a fast, quiet inbox.",
 		start_url: "/mail/inbox",
 		display: "standalone",

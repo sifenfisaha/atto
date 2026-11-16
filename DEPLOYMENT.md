@@ -4,12 +4,13 @@ Production runs on one Hetzner VPS that also hosts other services (`cold-calling
 staging copy, Postgres, Caddy). Everything here is added alongside them; nothing of theirs was
 changed apart from two blocks appended to `/etc/caddy/Caddyfile`.
 
-| What        | Value                                                                              |
-| ----------- | ---------------------------------------------------------------------------------- |
-| Host        | `deploy@91.98.173.178` (Ubuntu 26.04, x86_64, key-based SSH, passwordless sudo)    |
-| Web app     | `https://mail.seefun.dev` → Caddy → `127.0.0.1:3160`                               |
-| Mail server | `mx.seefun.dev`: SMTP 25, submission over TLS 465, IMAP over TLS 993               |
-| DNS         | Cloudflare (nameservers `hassan` / `mia.ns.cloudflare.com`), records added by hand |
+| What           | Value                                                                              |
+| -------------- | ---------------------------------------------------------------------------------- |
+| Host           | `deploy@91.98.173.178` (Ubuntu 26.04, x86_64, key-based SSH, passwordless sudo)    |
+| Web app        | `https://mail.seefun.dev` → Caddy → `127.0.0.1:3160`                               |
+| Marketing site | `https://atto.seefun.dev` → Caddy → static files in `/var/www/atto-site/current`   |
+| Mail server    | `mx.seefun.dev`: SMTP 25, submission over TLS 465, IMAP over TLS 993               |
+| DNS            | Cloudflare (nameservers `hassan` / `mia.ns.cloudflare.com`), records added by hand |
 
 **Why two hostnames.** `mail.seefun.dev` is the address you open in a browser. `mx.seefun.dev` is
 the mail server's own name: the MX target, what mail apps connect to, and what the IP's reverse
@@ -37,6 +38,25 @@ touching mail delivery.
 
 Stalwart's HTTP port (JMAP and management) is bound to `127.0.0.1:8580` only. The web app is the
 only thing that talks to it.
+
+## The marketing site
+
+`apps/site` is a separate Next.js app, built to static files. It has no server process: Caddy
+serves the files directly, so there is nothing to keep running or restart.
+
+```bash
+bun run deploy:site        # build, upload, switch /var/www/atto-site/current to the new release
+```
+
+- **Addresses** are fixed at build time in `apps/site/src/config.ts`: the site's own address and
+  the mail app's. Change them there when a domain changes, then redeploy both apps.
+- **The access form** posts from the visitor's browser to the mail app
+  (`/api/rpc/access/request`). The mail app allows that one endpoint from the origins listed in
+  `SITE_ORIGINS` in `packages/api/src/plans.ts`; nothing else is reachable cross-site.
+- **The mail app's root** has no page: signed-in people are sent to their inbox, everyone else to
+  sign-in. The app asks search engines not to index it; the site is the page meant to be found.
+- **Roll back** by pointing `current` at an older folder in `/var/www/atto-site/releases`.
+- **DNS**: an A record for `atto` pointing to `91.98.173.178`, DNS only, like the others.
 
 ## TLS
 

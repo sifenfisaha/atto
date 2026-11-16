@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { AuthShell } from "@/components/auth-shell";
-import { PRODUCT } from "@/components/brand";
+import { PRODUCT, SITE_URL } from "@/components/brand";
 import { Button, Field, Input, Spinner } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/utils/orpc";
@@ -75,11 +75,11 @@ function SignUp() {
 					</>
 				}
 			>
-				<Link href="/#access">
+				<a href={`${SITE_URL}/#access`}>
 					<Button variant="primary" className="h-9 w-full">
 						Request access
 					</Button>
-				</Link>
+				</a>
 			</AuthShell>
 		);
 	}

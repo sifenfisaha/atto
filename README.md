@@ -1,4 +1,4 @@
-# Mail
+# Atto
 
 A private, self-hosted mailbox for your own domain. [Stalwart](https://stalw.art) does the mail
 (SMTP, IMAP, JMAP, spam filtering, DKIM); this app is the interface on top of it: a keyboard-first
@@ -33,6 +33,7 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
 | Path                  | What it is                                                              |
 | --------------------- | ----------------------------------------------------------------------- |
 | `apps/web`            | Next.js app: inbox, reader, composer, Addresses, Domains                |
+| `apps/site`           | The marketing site: a static Next.js app on its own domain              |
 | `packages/jmap`       | JMAP client: reading, sending and filing mail, plus Stalwart management |
 | `packages/api`        | oRPC routers, workspace scoping, plan limits and the DNS checker        |
 | `packages/auth`       | Better Auth configuration (single owner)                                |
@@ -48,7 +49,7 @@ Requires [Bun](https://bun.sh) and Docker.
 bun install
 bun run mail:dev     # start a local Stalwart and set it up for the domain seefun.test
 bun run db:push      # create the SQLite tables
-bun run dev          # http://localhost:3010
+bun run dev          # mail app on http://localhost:3010, site on http://localhost:3011
 ```
 
 `mail:dev` writes the mail server's admin credentials into `apps/web/.env`. The other values are

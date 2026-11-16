@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 
 import { createAccount, listAccounts, listDomains } from "@mail/jmap/admin";
 import { JmapClient } from "@mail/jmap/client";
-import { sendEmail } from "@mail/jmap/mail";
+import { listIdentities, sendEmail, setIdentityName } from "@mail/jmap/mail";
 
 import type { MailConfig } from "./context";
 import { adminClient } from "./mail";
@@ -41,11 +41,18 @@ async function sender(mail: MailConfig): Promise<JmapClient> {
 			password: senderPassword(mail),
 		});
 	}
-	return new JmapClient({
+	const client = new JmapClient({
 		baseUrl: mail.url,
 		username: email,
 		password: senderPassword(mail),
 	});
+	// The sender's name follows the product name, including after a rename.
+	for (const identity of await listIdentities(client)) {
+		if (identity.email === email && identity.name !== PRODUCT) {
+			await setIdentityName(client, identity.id, PRODUCT);
+		}
+	}
+	return client;
 }
 
 export async function sendSystemMail(

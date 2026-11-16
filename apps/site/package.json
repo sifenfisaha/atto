@@ -1,0 +1,28 @@
+{
+	"name": "site",
+	"version": "0.1.0",
+	"private": true,
+	"scripts": {
+		"dev": "next dev --port 3011",
+		"build": "next build",
+		"check-types": "tsc --noEmit",
+		"start": "bunx serve out -l 3011"
+	},
+	"dependencies": {
+		"@mail/ui": "workspace:*",
+		"lucide-react": "catalog:",
+		"next": "^16.4.6",
+		"next-themes": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
+	},
+	"devDependencies": {
+		"@mail/config": "workspace:*",
+		"@tailwindcss/postcss": "catalog:",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"tailwindcss": "catalog:",
+		"typescript": "catalog:"
+	}
+}

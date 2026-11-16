@@ -1,20 +1,53 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { useState } from "react";
 
-import { Button, Input } from "@/components/ui";
-import { orpc } from "@/utils/orpc";
+import { APP_URL } from "@/config";
+
+const field =
+	"border-input text-foreground placeholder:text-subtle focus:border-ring h-10 w-full min-w-0 rounded-md border bg-transparent px-3 text-[13px] transition-colors outline-none max-sm:text-[16px]";
+
+/**
+ * Sends an access request to the mail app, which keeps the waitlist. The
+ * site itself is static and stores nothing.
+ */
+async function requestAccess(input: {
+	email: string;
+	name?: string;
+	domain?: string;
+	website?: string;
+}) {
+	const response = await fetch(`${APP_URL}/api/rpc/access/request`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ json: input }),
+	});
+	if (response.ok) return;
+	const body = (await response.json().catch(() => null)) as {
+		json?: { message?: string };
+	} | null;
+	const message = body?.json?.message;
+	if (response.status === 429)
+		throw new Error(
+			"Too many requests from this network. Try again in an hour.",
+		);
+	throw new Error(
+		!message || message === "Input validation failed"
+			? "That email address does not look right. Check it and try again."
+			: message,
+	);
+}
 
 export function AccessForm() {
 	const [email, setEmail] = useState("");
 	const [name, setName] = useState("");
 	const [domain, setDomain] = useState("");
 	const [website, setWebsite] = useState("");
-	const request = useMutation(orpc.access.request.mutationOptions());
+	const [state, setState] = useState<"idle" | "sending" | "done">("idle");
+	const [error, setError] = useState<string | null>(null);
 
-	if (request.isSuccess) {
+	if (state === "done") {
 		return (
 			<div
 				role="status"
@@ -33,17 +66,32 @@ export function AccessForm() {
 		);
 	}
 
+	const submit = async (event: React.FormEvent) => {
+		event.preventDefault();
+		setError(null);
+		setState("sending");
+		try {
+			await requestAccess({
+				email,
+				name: name || undefined,
+				domain: domain || undefined,
+				website: website || undefined,
+			});
+			setState("done");
+		} catch (failure) {
+			setState("idle");
+			// A network failure has no useful message of its own.
+			setError(
+				failure instanceof TypeError
+					? "Could not reach the server. Check your connection and try again."
+					: (failure as Error).message,
+			);
+		}
+	};
+
 	return (
 		<form
-			onSubmit={(event) => {
-				event.preventDefault();
-				request.mutate({
-					email,
-					name: name || undefined,
-					domain: domain || undefined,
-					website: website || undefined,
-				});
-			}}
+			onSubmit={submit}
 			className="border-border bg-panel flex flex-col gap-3 rounded-xl border p-4 text-left sm:p-5"
 		>
 			<div className="grid gap-3 sm:grid-cols-2">
@@ -51,7 +99,7 @@ export function AccessForm() {
 					<span className="text-muted-foreground text-[12px] font-medium">
 						Work email
 					</span>
-					<Input
+					<input
 						id="access-email"
 						required
 						type="email"
@@ -59,20 +107,20 @@ export function AccessForm() {
 						value={email}
 						onChange={(event) => setEmail(event.target.value)}
 						placeholder="you@company.com"
-						className="h-10"
+						className={field}
 					/>
 				</label>
 				<label htmlFor="access-name" className="flex flex-col gap-1.5">
 					<span className="text-muted-foreground text-[12px] font-medium">
 						Name
 					</span>
-					<Input
+					<input
 						id="access-name"
 						autoComplete="name"
 						value={name}
 						onChange={(event) => setName(event.target.value)}
 						placeholder="Optional"
-						className="h-10"
+						className={field}
 					/>
 				</label>
 			</div>
@@ -80,12 +128,12 @@ export function AccessForm() {
 				<span className="text-muted-foreground text-[12px] font-medium">
 					Domain you want email on
 				</span>
-				<Input
+				<input
 					id="access-domain"
 					value={domain}
 					onChange={(event) => setDomain(event.target.value)}
 					placeholder="company.com (optional)"
-					className="h-10"
+					className={field}
 				/>
 			</label>
 			{/* Left empty by people; filled in by form-filling bots. */}
@@ -98,21 +146,21 @@ export function AccessForm() {
 				onChange={(event) => setWebsite(event.target.value)}
 				className="absolute -left-[9999px] size-px opacity-0"
 			/>
-			{request.isError ? (
+			{error ? (
 				<p role="alert" className="text-destructive text-[13px]">
-					{request.error.message === "Input validation failed"
-						? "That email address does not look right. Check it and try again."
-						: request.error.message}
+					{error}
 				</p>
 			) : null}
-			<Button
+			<button
 				type="submit"
-				variant="primary"
-				loading={request.isPending}
-				className="mt-1 h-10 text-[14px]"
+				disabled={state === "sending"}
+				className="focus-ring bg-primary text-primary-foreground mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-md text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-60"
 			>
+				{state === "sending" ? (
+					<Loader2 className="size-4 animate-spin" />
+				) : null}
 				Request access
-			</Button>
+			</button>
 			<p className="text-subtle text-center text-[12px]">
 				We only use this to send your invite.
 			</p>

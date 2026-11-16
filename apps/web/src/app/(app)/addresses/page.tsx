@@ -160,7 +160,7 @@ function NewAddressDialog({
 						<Input
 							value={displayName}
 							onChange={(event) => setDisplayName(event.target.value)}
-							placeholder="Seefun"
+							placeholder="Your name or company"
 							className="h-9"
 						/>
 					</Field>

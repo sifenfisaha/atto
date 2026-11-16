@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { AuthShell } from "@/components/auth-shell";
-import { PRODUCT } from "@/components/brand";
+import { PRODUCT, SITE_URL } from "@/components/brand";
 import { Button, Field, Input } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 
@@ -41,9 +41,12 @@ export default function LoginPage() {
 			footer={
 				<>
 					No account yet?{" "}
-					<Link href="/#access" className="text-foreground hover:underline">
+					<a
+						href={`${SITE_URL}/#access`}
+						className="text-foreground hover:underline"
+					>
 						Request access
-					</Link>
+					</a>
 				</>
 			}
 		>

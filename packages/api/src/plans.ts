@@ -1,9 +1,18 @@
 /** Product name, shown in the interface and used in DNS verification records. */
-export const PRODUCT = "Seefun Mail";
+export const PRODUCT = "Atto";
+
+/** The marketing site, which is a separate app on its own domain. */
+export const SITE_URL = "https://atto.seefun.dev";
+
+/**
+ * Origins allowed to send access requests to this app from a browser: the
+ * marketing site, and a local copy of it during development.
+ */
+export const SITE_ORIGINS = [SITE_URL, "http://localhost:3011"];
 
 /** Host label of the TXT record that proves a customer controls a domain. */
-export const VERIFY_LABEL = "_seefun-verify";
-export const verifyValue = (token: string) => `seefun-verify=${token}`;
+export const VERIFY_LABEL = "_atto-verify";
+export const verifyValue = (token: string) => `atto-verify=${token}`;
 
 export type Plan = {
 	label: string;

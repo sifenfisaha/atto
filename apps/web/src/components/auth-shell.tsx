@@ -1,6 +1,4 @@
-import Link from "next/link";
-
-import { Logo } from "./brand";
+import { Logo, PRODUCT, SITE_URL } from "./brand";
 
 /** Centered card layout shared by the sign-in and sign-up pages. */
 export function AuthShell({
@@ -18,13 +16,13 @@ export function AuthShell({
 		<main className="bg-background grid min-h-svh place-items-center px-4 py-10">
 			<div className="w-full max-w-[340px]">
 				<div className="mb-8 flex flex-col items-center gap-4 text-center">
-					<Link
-						href="/"
-						aria-label="Home"
+					<a
+						href={SITE_URL}
+						aria-label={`${PRODUCT} home`}
 						className="border-border bg-panel focus-ring shadow-pop grid size-11 place-items-center rounded-xl border"
 					>
 						<Logo className="size-[22px]" />
-					</Link>
+					</a>
 					<div>
 						<h1 className="text-[20px] font-semibold tracking-tight">
 							{title}
