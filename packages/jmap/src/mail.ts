@@ -686,3 +686,16 @@ export async function destroyEmails(client: JmapClient, emailIds: string[]) {
 	]);
 	assertSet(set.get("d"), "Delete");
 }
+
+/** Changes the name shown on mail sent from an identity. */
+export async function setIdentityName(
+	client: JmapClient,
+	identityId: string,
+	name: string,
+) {
+	const { accountId } = await client.session();
+	const result = await client.request([
+		["Identity/set", { accountId, update: { [identityId]: { name } } }, "u"],
+	]);
+	assertSet(result.get("u"), "Rename sender");
+}

@@ -29,7 +29,8 @@
 			"!**/convex/_generated",
 			"!**/src/env.ts",
 			"!**/public",
-			"!**/.deploy"
+			"!**/.deploy",
+			"!**/out"
 		]
 	},
 	"formatter": {

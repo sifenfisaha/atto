@@ -44,6 +44,7 @@
 		"mail:down": "docker compose -f docker-compose.dev.yml down",
 		"deploy:server": "./scripts/deploy.sh",
 		"deploy:env": "./scripts/push-env.sh",
+		"deploy:site": "./scripts/deploy-site.sh",
 		"backup:pull": "./scripts/backup-pull.sh",
 		"mail:relay": "bun scripts/mail-relay.ts",
 		"docker:build": "docker compose build",

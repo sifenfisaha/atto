@@ -1,7 +1,8 @@
+import { PRODUCT, SITE_URL } from "@mail/api/plans";
 import { cn } from "@mail/ui/lib/utils";
 
-/** Product name. Change it here and in `packages/api/src/plans.ts`. */
-export const PRODUCT = "Seefun Mail";
+/** The product name and the marketing site's address have one source. */
+export { PRODUCT, SITE_URL };
 
 /** The mark: an envelope flap drawn as a single stroke. */
 export function Logo({ className }: { className?: string }) {

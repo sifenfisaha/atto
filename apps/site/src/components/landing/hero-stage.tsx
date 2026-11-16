@@ -96,11 +96,9 @@ function DomainStep() {
 					</div>
 					<div className="grid grid-cols-[52px_1fr_1.6fr] gap-3 px-3.5 py-2.5 font-mono text-[11.5px]">
 						<span className="font-medium">TXT</span>
+						<span className="text-muted-foreground truncate">_atto-verify</span>
 						<span className="text-muted-foreground truncate">
-							_seefun-verify
-						</span>
-						<span className="text-muted-foreground truncate">
-							seefun-verify=7c1e9a…
+							atto-verify=7c1e9a…
 						</span>
 					</div>
 				</div>
