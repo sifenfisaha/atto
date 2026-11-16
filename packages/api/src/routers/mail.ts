@@ -13,8 +13,9 @@ import {
 } from "@mail/jmap/mail";
 import { z } from "zod";
 
-import { protectedProcedure } from "../index";
-import { mailClient } from "../mail";
+import { protectedProcedure, workspaceProcedure } from "../index";
+import { assertCanSend, recordSend } from "../limits";
+import { findWorkspaceMailbox, mailClient } from "../mail";
 
 const address = z.object({ name: z.string().nullable(), email: z.email() });
 
@@ -82,11 +83,18 @@ export const mailRouter = {
 			getThread(await client(context, input.mailboxId), input.threadId),
 		),
 
-	send: protectedProcedure
+	send: workspaceProcedure
 		.input(outgoing)
 		.handler(async ({ context, input }) => {
 			const { mailboxId, ...email } = input;
-			return { id: await sendEmail(await client(context, mailboxId), email) };
+			// The address must belong to the caller's workspace, whose limits apply.
+			await findWorkspaceMailbox(context.db, context.workspace.id, mailboxId);
+			const recipients =
+				email.to.length + (email.cc?.length ?? 0) + (email.bcc?.length ?? 0);
+			await assertCanSend(context.db, context.workspace, mailboxId, recipients);
+			const id = await sendEmail(await client(context, mailboxId), email);
+			await recordSend(context.db, context.workspace.id, mailboxId, recipients);
+			return { id };
 		}),
 
 	saveDraft: protectedProcedure

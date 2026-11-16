@@ -56,11 +56,17 @@ function InviteDialog({
 	const queryClient = useQueryClient();
 	const [email, setEmail] = useState(presetEmail);
 	const [note, setNote] = useState("");
+	const [send, setSend] = useState(true);
 	const [created, setCreated] = useState<string | null>(null);
+	const [outcome, setOutcome] = useState<{
+		sent: boolean;
+		sendError: string | null;
+	} | null>(null);
 	const create = useMutation(
 		orpc.admin.createInvite.mutationOptions({
-			onSuccess: async ({ token }) => {
+			onSuccess: async ({ token, sent, sendError }) => {
 				await queryClient.invalidateQueries({ queryKey: orpc.admin.key() });
+				setOutcome({ sent, sendError });
 				setCreated(inviteLink(token));
 			},
 			onError: (error) => toast.error(error.message),
@@ -71,10 +77,20 @@ function InviteDialog({
 		<Modal
 			open={open}
 			onOpenChange={onOpenChange}
-			title={created ? "Invite ready" : "Invite someone"}
+			title={
+				created
+					? outcome?.sent
+						? "Invite sent"
+						: "Invite ready"
+					: "Invite someone"
+			}
 			description={
 				created
-					? `Send this link to ${email}. It works once, and only for that email address.`
+					? outcome?.sent
+						? `We emailed the invite to ${email}. You can also copy the link below.`
+						: outcome?.sendError
+							? `The email could not be sent (${outcome.sendError}). Copy the link and send it to ${email} yourself.`
+							: `Send this link to ${email}. It works once, and only for that email address.`
 					: "They get a personal link to create an account and their own workspace."
 			}
 		>
@@ -104,7 +120,7 @@ function InviteDialog({
 				<form
 					onSubmit={(event) => {
 						event.preventDefault();
-						create.mutate({ email, note: note || undefined });
+						create.mutate({ email, note: note || undefined, send });
 					}}
 				>
 					<ModalBody>
@@ -129,6 +145,15 @@ function InviteDialog({
 								className="h-9"
 							/>
 						</Field>
+						<label className="flex cursor-pointer items-center gap-2.5 text-[13px]">
+							<input
+								type="checkbox"
+								checked={send}
+								onChange={(event) => setSend(event.target.checked)}
+								className="accent-brand size-3.5"
+							/>
+							Email the invite to them
+						</label>
 					</ModalBody>
 					<ModalFooter>
 						<Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -156,7 +181,15 @@ export default function AdminPage() {
 	const overview = useQuery(orpc.admin.overview.queryOptions({ enabled }));
 	const invites = useQuery(orpc.admin.invites.queryOptions({ enabled }));
 	const waitlist = useQuery(orpc.admin.waitlist.queryOptions({ enabled }));
+	const workspaces = useQuery(orpc.admin.workspaces.queryOptions({ enabled }));
 	const [dialog, setDialog] = useState<{ email: string } | null>(null);
+	const setStatus = useMutation(
+		orpc.admin.setStatus.mutationOptions({
+			onSuccess: () =>
+				queryClient.invalidateQueries({ queryKey: orpc.admin.key() }),
+			onError: (error) => toast.error(error.message),
+		}),
+	);
 	const revoke = useMutation(
 		orpc.admin.revokeInvite.mutationOptions({
 			onSuccess: () =>
@@ -178,8 +211,8 @@ export default function AdminPage() {
 
 	return (
 		<Page
-			title="Invites"
-			description="Sign-up is by invitation. Decide who gets in, and see who has asked."
+			title="Operator"
+			description="Who gets in, who is here, and how much each workspace is sending."
 			action={
 				<Button variant="primary" onClick={() => setDialog({ email: "" })}>
 					<Plus />
@@ -293,6 +326,66 @@ export default function AdminPage() {
 											</Button>
 										</Tip>
 									</>
+								)}
+							</div>
+						))
+					)}
+				</div>
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h2 className="text-[13px] font-medium">Workspaces</h2>
+				<div className="border-border overflow-hidden rounded-lg border">
+					{workspaces.isPending ? (
+						<div className="grid h-24 place-items-center">
+							<Spinner />
+						</div>
+					) : (
+						(workspaces.data ?? []).map((item) => (
+							<div
+								key={item.id}
+								className="border-border flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-4 py-2.5 last:border-b-0"
+							>
+								<div className="min-w-0 flex-1">
+									<div className="truncate font-medium">{item.name}</div>
+									<div className="text-muted-foreground truncate text-[12.5px]">
+										{item.owner ?? "No owner"}
+									</div>
+								</div>
+								<span className="text-muted-foreground text-[12.5px] tabular-nums">
+									{item.domains} domains · {item.addresses} addresses ·{" "}
+									{item.sentLastDay} sent in 24h
+								</span>
+								{item.status === "suspended" ? (
+									<Badge tone="danger" dot>
+										Suspended
+									</Badge>
+								) : (
+									<Badge tone="success" dot>
+										Active
+									</Badge>
+								)}
+								{item.plan === "internal" ? (
+									<Badge tone="neutral">Yours</Badge>
+								) : (
+									<Button
+										size="sm"
+										variant={
+											item.status === "suspended" ? "secondary" : "danger"
+										}
+										loading={
+											setStatus.isPending && setStatus.variables?.id === item.id
+										}
+										onClick={() =>
+											setStatus.mutate({
+												id: item.id,
+												status:
+													item.status === "suspended" ? "active" : "suspended",
+											})
+										}
+									>
+										{item.status === "suspended" ? "Restore" : "Suspend"}
+									</Button>
 								)}
 							</div>
 						))

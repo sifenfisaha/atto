@@ -317,7 +317,7 @@ export function Sidebar({ className }: { className?: string }) {
 						<NavItem
 							href="/admin"
 							icon={ShieldCheck}
-							label="Invites"
+							label="Operator"
 							active={pathname === "/admin"}
 							onNavigate={close}
 						/>

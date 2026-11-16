@@ -4,7 +4,7 @@ import { AppProvider, type AppUser, useApp } from "./app-context";
 import { Sidebar } from "./sidebar";
 
 function Shell({ children }: { children: React.ReactNode }) {
-	const { sidebarOpen, setSidebarOpen } = useApp();
+	const { sidebarOpen, setSidebarOpen, workspace } = useApp();
 	return (
 		<div className="bg-background flex h-svh overflow-hidden">
 			<Sidebar className="max-md:hidden" />
@@ -19,8 +19,17 @@ function Shell({ children }: { children: React.ReactNode }) {
 					<Sidebar className="border-border bg-background relative h-full w-64 border-r" />
 				</div>
 			) : null}
-			<main className="min-w-0 flex-1 md:py-2 md:pr-2">
-				<div className="bg-panel md:border-border h-full overflow-hidden md:rounded-lg md:border">
+			<main className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+				{workspace?.suspended ? (
+					<p
+						role="alert"
+						className="bg-destructive/15 text-destructive mb-2 rounded-lg px-4 py-2 text-[13px] max-md:mb-0 max-md:rounded-none"
+					>
+						This workspace is suspended. You can read your mail, but you cannot
+						send or add anything until it is resolved. Contact support.
+					</p>
+				) : null}
+				<div className="bg-panel md:border-border min-h-0 flex-1 overflow-hidden md:rounded-lg md:border">
 					{children}
 				</div>
 			</main>

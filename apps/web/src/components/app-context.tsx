@@ -32,6 +32,14 @@ export type Workspace = {
 		storageBytes: number;
 	};
 	usage: { domains: number; addresses: number };
+	/** Suspended by the operator: mail can be read but nothing can be sent or added. */
+	suspended: boolean;
+	sending: {
+		warmingUp: boolean;
+		perAddress: number;
+		perWorkspace: number;
+		sentLastDay: number;
+	};
 	/** Runs the service itself: can issue invites. */
 	isOperator: boolean;
 };

@@ -23,7 +23,11 @@ export default function LoginPage() {
 		const result = await authClient.signIn.email({ email, password });
 		setPending(false);
 		if (result.error) {
-			setError(result.error.message ?? "Something went wrong. Try again.");
+			setError(
+				result.error.status === 429
+					? "Too many attempts. Wait a minute and try again."
+					: (result.error.message ?? "Something went wrong. Try again."),
+			);
 			return;
 		}
 		router.push("/mail/inbox");
@@ -73,6 +77,12 @@ export default function LoginPage() {
 				>
 					Sign in
 				</Button>
+				<Link
+					href="/forgot-password"
+					className="text-muted-foreground hover:text-foreground focus-ring -mt-1 self-center rounded text-[13px]"
+				>
+					Forgot your password?
+				</Link>
 			</form>
 		</AuthShell>
 	);
