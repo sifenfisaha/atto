@@ -92,6 +92,7 @@ function useRefresh() {
 	return () =>
 		Promise.all([
 			queryClient.invalidateQueries({ queryKey: orpc.addresses.key() }),
+			queryClient.invalidateQueries({ queryKey: orpc.workspace.key() }),
 			queryClient.invalidateQueries({ queryKey: orpc.domains.key() }),
 		]);
 }
@@ -382,10 +383,14 @@ function Addresses() {
 	const searchParams = useSearchParams();
 	const refresh = useRefresh();
 	const domainQuery = useQuery(orpc.domains.list.queryOptions());
-	const domains = (domainQuery.data ?? []).map(({ id, name }) => ({
-		id,
-		name,
-	}));
+	// Addresses can only be created on domains whose ownership is verified.
+	const domains = (domainQuery.data ?? [])
+		.filter((domain) => domain.active)
+		.map(({ id, name }) => ({ id, name }));
+	const pendingOnly =
+		!domainQuery.isPending &&
+		(domainQuery.data?.length ?? 0) > 0 &&
+		domains.length === 0;
 
 	const [creating, setCreating] = useState(searchParams.get("new") === "1");
 	const [dialog, setDialog] = useState<{
@@ -435,8 +440,14 @@ function Addresses() {
 				<div className="border-border rounded-lg border">
 					<EmptyState
 						icon={<Globe />}
-						title="Add a domain first"
-						description="Addresses live on a domain you own. Connect one to get started."
+						title={
+							pendingOnly ? "Verify your domain first" : "Add a domain first"
+						}
+						description={
+							pendingOnly
+								? "Your domain is waiting for its ownership record. Finish that step, then create addresses."
+								: "Addresses live on a domain you own. Connect one to get started."
+						}
 						action={
 							<Link href="/domains">
 								<Button variant="primary">Go to domains</Button>

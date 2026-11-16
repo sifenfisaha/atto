@@ -205,6 +205,29 @@ export async function createDomain(
 
 export async function deleteDomain(client: JmapClient, id: string) {
 	const accountId = await adminAccount(client);
+	// The server refuses to remove a domain that still has signing keys.
+	const keys = await client.request(
+		[
+			[
+				"x:DkimSignature/get",
+				{ accountId, ids: null, properties: ["domainId"] },
+				"k",
+			],
+		],
+		USING,
+	);
+	const linked = (
+		(keys.get("k")?.list ?? []) as { id: string; domainId: string }[]
+	)
+		.filter((key) => key.domainId === id)
+		.map((key) => key.id);
+	if (linked.length) {
+		const removed = await client.request(
+			[["x:DkimSignature/set", { accountId, destroy: linked }, "d"]],
+			USING,
+		);
+		assertSet(removed.get("d"), "Remove domain");
+	}
 	const result = await client.request(
 		[["x:Domain/set", { accountId, destroy: [id] }, "d"]],
 		USING,
@@ -270,6 +293,8 @@ export async function createAccount(
 		domainId: string;
 		displayName: string;
 		password: string;
+		/** Storage limit in bytes. */
+		quotaBytes?: number;
 	},
 ): Promise<string> {
 	const accountId = await adminAccount(client);
@@ -289,6 +314,9 @@ export async function createAccount(
 								"0": { "@type": "Password", secret: input.password },
 							},
 							roles: { "@type": "User" },
+							...(input.quotaBytes
+								? { quotas: { maxDiskQuota: input.quotaBytes } }
+								: {}),
 						},
 					},
 				},

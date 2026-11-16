@@ -20,8 +20,25 @@ export type MailAddress = {
 
 export type AppUser = { name: string; email: string };
 
+export type Workspace = {
+	id: string;
+	name: string;
+	role: "owner" | "admin" | "member";
+	plan: {
+		name: string;
+		label: string;
+		maxDomains: number;
+		maxAddresses: number;
+		storageBytes: number;
+	};
+	usage: { domains: number; addresses: number };
+	/** Runs the service itself: can issue invites. */
+	isOperator: boolean;
+};
+
 type AppState = {
 	user: AppUser;
+	workspace: Workspace | null;
 	addresses: MailAddress[];
 	addressesLoading: boolean;
 	/** The address whose mail is being shown. */
@@ -55,6 +72,7 @@ export function AppProvider({
 	user: AppUser;
 	children: React.ReactNode;
 }) {
+	const workspaceQuery = useQuery(orpc.workspace.current.queryOptions());
 	const addressQuery = useQuery(orpc.addresses.list.queryOptions());
 	const addresses = (addressQuery.data ?? []) as MailAddress[];
 
@@ -117,6 +135,7 @@ export function AppProvider({
 		<AppContext.Provider
 			value={{
 				user,
+				workspace: (workspaceQuery.data as Workspace | undefined) ?? null,
 				addresses,
 				addressesLoading: addressQuery.isPending,
 				mailbox,

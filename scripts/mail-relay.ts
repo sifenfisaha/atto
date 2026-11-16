@@ -120,6 +120,7 @@ async function waitUntilUp() {
 }
 
 const LOCAL_FIRST = {
+	// biome-ignore lint/suspicious/noThenProperty: "then" is a field of the mail server's rule format
 	"0": { if: "is_local_domain(rcpt_domain)", then: "'local'" },
 };
 
@@ -129,7 +130,7 @@ try {
 		["x:MtaRoute/get", { ids: null }],
 		["x:MtaOutboundStrategy/get", { ids: ["singleton"] }],
 	]);
-	const existing = (routes?.list as Record<string, any>[]).find(
+	const existing = ((routes?.list ?? []) as Record<string, any>[]).find(
 		(route) => route.name === ROUTE,
 	);
 	const current = String(strategy?.list?.[0]?.route?.else ?? "");
@@ -204,6 +205,7 @@ try {
 								match: {
 									"0": {
 										if: "retry_num > 0 && last_error == 'tls'",
+										// biome-ignore lint/suspicious/noThenProperty: "then" is a field of the mail server's rule format
 										then: "'invalid-tls'",
 									},
 								},

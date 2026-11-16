@@ -71,3 +71,20 @@ export async function checkRecords(records: DnsRecord[]): Promise<DnsStatus[]> {
 	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
 	return Promise.all(records.map((record) => lookup(resolver, record)));
 }
+
+/** Whether a TXT record with exactly this value is published at the name. */
+export async function hasTxtRecord(
+	name: string,
+	value: string,
+): Promise<boolean> {
+	const resolver = new Resolver({ timeout: 4000, tries: 2 });
+	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+	try {
+		const found = (await resolver.resolveTxt(name)).map((chunks) =>
+			chunks.join("").trim(),
+		);
+		return found.includes(value);
+	} catch {
+		return false;
+	}
+}
