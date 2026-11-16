@@ -26,8 +26,7 @@ export function AccessForm() {
 				<div>
 					<p className="text-[14px] font-medium">You're on the list.</p>
 					<p className="text-muted-foreground mt-1 text-[13px]">
-						We invite people in small groups so every domain gets set up
-						properly. Your invite will arrive at {email}.
+						We will email {email} when your invite is ready.
 					</p>
 				</div>
 			</div>
@@ -115,7 +114,7 @@ export function AccessForm() {
 				Request access
 			</Button>
 			<p className="text-subtle text-center text-[12px]">
-				No spam. We only write to send your invite.
+				We only use this to send your invite.
 			</p>
 		</form>
 	);
