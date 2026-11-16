@@ -63,7 +63,7 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
 	return (
 		<input
 			className={cn(
-				"border-input text-foreground placeholder:text-subtle focus:border-ring h-8 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[13px] transition-colors outline-none disabled:opacity-50",
+				"border-input text-foreground placeholder:text-subtle focus:border-ring h-8 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[13px] transition-colors outline-none disabled:opacity-50 max-sm:text-[16px]",
 				className,
 			)}
 			{...props}
@@ -431,7 +431,8 @@ export function Avatar({
 				height: size,
 				fontSize: Math.max(9, Math.round(size * 0.4)),
 				background: `oklch(0.62 0.11 ${hue} / 0.22)`,
-				color: `oklch(0.78 0.1 ${hue})`,
+				// Darker letters on light backgrounds, lighter on dark, so both stay readable.
+				color: `light-dark(oklch(0.46 0.13 ${hue}), oklch(0.78 0.1 ${hue}))`,
 			}}
 		>
 			{letters || "?"}

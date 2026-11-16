@@ -1,20 +1,13 @@
-import {
-	ArrowRight,
-	AtSign,
-	Check,
-	Command,
-	Globe,
-	type LucideIcon,
-	Search,
-	ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 
 import { PRODUCT, Wordmark } from "@/components/brand";
 import { AccessForm } from "@/components/landing/access-form";
-import { InboxPreview } from "@/components/landing/preview";
+import { HeroStage } from "@/components/landing/hero-stage";
+import { Reveal } from "@/components/landing/reveal";
+import { ThemeToggle } from "@/components/landing/theme-toggle";
 
 import { auth } from "../services";
 
@@ -24,90 +17,36 @@ export const metadata: Metadata = {
 		"Mailboxes at your own domain with a fast, keyboard-first inbox. Add your domain, publish a few DNS records, and start writing. Private beta, invite only.",
 };
 
-const cta =
-	"focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-medium transition-colors";
+const button =
+	"focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-medium transition-[background-color,opacity,transform] duration-200 active:scale-[0.98]";
+const primary = `${button} bg-primary text-primary-foreground hover:opacity-85`;
+const outline = `${button} border-border bg-panel text-foreground hover:bg-hover border`;
 
-function Section({
-	id,
-	eyebrow,
-	title,
-	lead,
-	children,
-}: {
-	id: string;
-	eyebrow: string;
-	title: string;
-	lead?: string;
-	children: React.ReactNode;
-}) {
-	return (
-		<section id={id} className="scroll-mt-20 py-20 md:py-28">
-			<div className="mx-auto max-w-[1080px] px-5 md:px-8">
-				<p className="text-brand text-[13px] font-medium">{eyebrow}</p>
-				<h2 className="mt-3 max-w-[22ch] text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] text-balance md:text-[40px]">
-					{title}
-				</h2>
-				{lead ? (
-					<p className="text-muted-foreground mt-4 max-w-[58ch] text-[16px] leading-relaxed text-pretty">
-						{lead}
-					</p>
-				) : null}
-				<div className="mt-12">{children}</div>
-			</div>
-		</section>
-	);
-}
-
-function Feature({
-	icon: Icon,
-	title,
-	children,
-	visual,
-	className = "",
-}: {
-	icon: LucideIcon;
-	title: string;
-	children: React.ReactNode;
-	visual?: React.ReactNode;
-	className?: string;
-}) {
-	return (
-		<div
-			className={`border-border bg-panel flex flex-col gap-6 overflow-hidden rounded-2xl border p-6 md:p-7 ${className}`}
-		>
-			<div>
-				<Icon className="text-brand size-[18px]" />
-				<h3 className="mt-4 text-[16px] font-semibold tracking-tight">
-					{title}
-				</h3>
-				<p className="text-muted-foreground mt-2 max-w-[44ch] text-[14px] leading-relaxed">
-					{children}
-				</p>
-			</div>
-			{visual ? <div className="mt-auto">{visual}</div> : null}
-		</div>
-	);
-}
-
-function Key({ children }: { children: React.ReactNode }) {
-	return (
-		<kbd className="border-border bg-hover text-muted-foreground inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 font-sans text-[12px] font-medium">
-			{children}
-		</kbd>
-	);
-}
-
-const DNS_ROWS = [
-	["MX", "@", "mx.seefun.dev"],
-	["TXT", "@", "v=spf1 mx -all"],
-	["TXT", "_dmarc", "v=DMARC1; p=reject"],
-] as const;
+const HIGHLIGHTS = [
+	{
+		title: "Your domain, live in minutes",
+		body: "Copy a handful of DNS records. Each one is checked against live DNS, so you see what is done and what is still missing.",
+	},
+	{
+		title: "An inbox built for the keyboard",
+		body: "Write, reply, archive and search without reaching for the mouse. A command menu finds everything else.",
+	},
+	{
+		title: "Addresses, aliases and catch-all",
+		body: "One address per person, extra names like sales@ that land in the same inbox, and a catch-all for the rest.",
+	},
+	{
+		title: "Mail that gets delivered",
+		body: "Outgoing mail is signed for your domain with DKIM, with SPF and DMARC set up alongside you.",
+	},
+];
 
 const SHORTCUTS = [
 	["C", "Compose"],
 	["E", "Archive"],
 	["R", "Reply"],
 	["J", "Next"],
+	["K", "Previous"],
 	["/", "Search"],
 ] as const;
 
@@ -158,27 +97,45 @@ const FAQ = [
 	},
 ];
 
+function Heading({
+	children,
+	className = "",
+}: {
+	children: React.ReactNode;
+	className?: string;
+}) {
+	return (
+		<h2
+			className={`text-[32px] leading-[1.1] font-medium tracking-[-0.03em] text-balance md:text-[44px] ${className}`}
+		>
+			{children}
+		</h2>
+	);
+}
+
 export default async function LandingPage() {
 	const session = await auth.api.getSession({ headers: await headers() });
 	const signedIn = Boolean(session?.user);
 
 	return (
 		<div className="bg-background relative min-h-svh overflow-x-clip">
-			{/* One soft light behind the hero; everything else stays flat. */}
 			<div
 				aria-hidden
-				className="pointer-events-none absolute inset-x-0 top-0 h-[720px] bg-[radial-gradient(60%_60%_at_50%_0%,color-mix(in_oklab,var(--brand)_22%,transparent),transparent_70%)]"
+				className="grid-bg pointer-events-none absolute inset-x-0 top-0 h-[760px]"
 			/>
 
-			<header className="border-border/60 bg-background/70 sticky top-0 z-30 border-b backdrop-blur-xl">
+			<header className="bg-background/75 sticky top-0 z-30 backdrop-blur-xl">
 				<nav
 					aria-label="Main"
-					className="mx-auto flex h-14 max-w-[1080px] items-center gap-8 px-5 md:px-8"
+					className="mx-auto grid h-16 max-w-[1180px] grid-cols-[auto_1fr_auto] items-center gap-6 px-5 md:px-8"
 				>
-					<Link href="/" className="focus-ring rounded-md">
-						<Wordmark />
+					<Link
+						href="/"
+						className="focus-ring flex h-10 items-center rounded-md"
+					>
+						<Wordmark className="text-[15px]" />
 					</Link>
-					<div className="text-muted-foreground hidden items-center gap-6 text-[13.5px] md:flex">
+					<div className="text-foreground/80 hidden items-center justify-center gap-8 text-[14px] md:flex">
 						<a
 							href="#features"
 							className="hover:text-foreground transition-colors"
@@ -198,11 +155,12 @@ export default async function LandingPage() {
 							FAQ
 						</a>
 					</div>
-					<div className="ml-auto flex items-center gap-2">
+					<div className="col-start-3 flex items-center gap-2">
+						<ThemeToggle />
 						{signedIn ? (
 							<Link
 								href="/mail/inbox"
-								className={`${cta} bg-primary text-primary-foreground h-8 px-3 text-[13px] hover:opacity-90`}
+								className={`${primary} h-9 px-3.5 text-[13.5px]`}
 							>
 								Open inbox
 							</Link>
@@ -210,13 +168,13 @@ export default async function LandingPage() {
 							<>
 								<Link
 									href="/login"
-									className={`${cta} text-muted-foreground hover:text-foreground h-8 px-3 text-[13px]`}
+									className={`${outline} h-9 px-3.5 text-[13.5px]`}
 								>
-									Sign in
+									Log in
 								</Link>
 								<a
 									href="#access"
-									className={`${cta} bg-primary text-primary-foreground h-8 px-3 text-[13px] hover:opacity-90`}
+									className={`${primary} h-9 px-3.5 text-[13.5px] max-sm:hidden`}
 								>
 									Request access
 								</a>
@@ -228,249 +186,247 @@ export default async function LandingPage() {
 
 			<main className="relative">
 				{/* Hero */}
-				<section className="mx-auto max-w-[1080px] px-5 pt-20 text-center md:px-8 md:pt-28">
-					<p className="border-border bg-panel/60 text-muted-foreground mx-auto inline-flex h-7 items-center gap-2 rounded-full border px-3 text-[12.5px]">
-						<span className="bg-success size-1.5 rounded-full" />
-						Private beta · invite only
-					</p>
-					<h1 className="mx-auto mt-6 max-w-[16ch] text-[42px] leading-[1.04] font-semibold tracking-[-0.035em] text-balance md:text-[68px]">
-						Email on your own domain, without the weight.
+				<section className="mx-auto max-w-[1180px] px-5 pt-12 text-center md:px-8 md:pt-16">
+					<h1
+						className="rise mx-auto max-w-[900px] text-[34px] leading-[1.28] font-medium tracking-[-0.035em] text-balance md:text-[58px] md:leading-[1.24]"
+						style={{ "--delay": "80ms" } as React.CSSProperties}
+					>
+						Email on your own domain,{" "}
+						<span className="whitespace-nowrap">
+							ready in{" "}
+							<span className="aurora aurora-chip inline-block rounded-[12px] px-3 leading-[1.12] font-semibold italic md:rounded-[16px] md:px-4">
+								minutes.
+							</span>
+						</span>{" "}
+						<span className="aurora aurora-chip inline-block rounded-[12px] px-3 leading-[1.12] font-semibold italic [animation-delay:-6s] md:rounded-[16px] md:px-4">
+							Fully yours.
+						</span>
 					</h1>
-					<p className="text-muted-foreground mx-auto mt-6 max-w-[54ch] text-[17px] leading-relaxed text-pretty md:text-[18px]">
-						{PRODUCT} gives you and your team mailboxes at your domain, in an
-						inbox built to be fast and quiet. Add your domain, publish a few DNS
-						records, and start writing.
+					<p
+						className="rise text-muted-foreground mx-auto mt-5 max-w-[60ch] text-[16px] leading-relaxed text-pretty md:text-[18px]"
+						style={{ "--delay": "180ms" } as React.CSSProperties}
+					>
+						{PRODUCT} gives you and your team mailboxes at your own domain, in
+						an inbox built to be fast and quiet. Add your domain, publish a few
+						DNS records, and start writing.
 					</p>
-					<div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-						<a
-							href="#access"
-							className={`${cta} bg-primary text-primary-foreground hover:opacity-90`}
-						>
+					<div
+						className="rise mt-7 flex flex-wrap items-center justify-center gap-3"
+						style={{ "--delay": "280ms" } as React.CSSProperties}
+					>
+						<a href="#access" className={primary}>
 							Request access
 							<ArrowRight className="size-4" />
 						</a>
-						<a
-							href="#how"
-							className={`${cta} border-border bg-hover hover:bg-active text-foreground border`}
-						>
+						<a href="#how" className={outline}>
 							See how it works
 						</a>
 					</div>
 
-					<div className="relative mx-auto mt-16 max-w-[1000px] md:mt-20">
-						<div className="[mask-image:linear-gradient(to_bottom,black_72%,transparent)]">
-							<InboxPreview />
-						</div>
+					<div
+						className="rise mt-12 md:mt-14"
+						style={{ "--delay": "420ms" } as React.CSSProperties}
+					>
+						<HeroStage />
 					</div>
 				</section>
 
 				{/* Features */}
-				<Section
-					id="features"
-					eyebrow="Features"
-					title="Everything you need from email, and nothing that slows it down."
-					lead="A focused set of things done properly: your own addresses, mail that arrives, and an inbox you can run from the keyboard."
-				>
-					<div className="grid gap-4 md:grid-cols-6">
-						<Feature
-							icon={Globe}
-							title="Your domain, set up in minutes"
-							className="md:col-span-4"
-							visual={
-								<div className="border-border overflow-hidden rounded-lg border text-[12px]">
-									{DNS_ROWS.map(([type, name, value]) => (
-										<div
-											key={`${type}${name}`}
-											className="border-border grid grid-cols-[44px_70px_minmax(0,1fr)_auto] items-center gap-3 border-b px-3 py-2 font-mono last:border-b-0"
-										>
-											<span className="font-medium">{type}</span>
-											<span className="text-muted-foreground">{name}</span>
-											<span className="text-muted-foreground truncate">
-												{value}
-											</span>
-											<span className="bg-success/15 text-success inline-flex h-5 items-center gap-1.5 rounded px-1.5 font-sans text-[11px] font-medium">
-												<span className="size-1.5 rounded-full bg-current" />
-												Verified
-											</span>
-										</div>
-									))}
-								</div>
-							}
-						>
-							Copy the records we give you into your DNS provider. Each one is
-							checked against live DNS, so you see exactly what is done and what
-							is still missing.
-						</Feature>
+				<section id="features" className="scroll-mt-24 py-24 md:py-32">
+					<div className="mx-auto max-w-[1180px] px-5 md:px-8">
+						<Reveal className="flex flex-wrap items-end justify-between gap-6">
+							<Heading className="max-w-[16ch]">
+								Features that make email on your domain simple
+							</Heading>
+							<a href="#access" className={primary}>
+								Request access
+								<ArrowRight className="size-4" />
+							</a>
+						</Reveal>
 
-						<Feature
-							icon={Command}
-							title="Built for the keyboard"
-							className="md:col-span-2"
-							visual={
-								<div className="flex flex-wrap gap-x-4 gap-y-2.5">
+						<div className="mt-14 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+							{HIGHLIGHTS.map((item, index) => (
+								<Reveal key={item.title} delay={index * 90}>
+									<div className="group border-border hover:border-brand h-full border-l-2 pl-5 transition-colors duration-300">
+										<h3 className="text-[16px] leading-snug font-medium tracking-tight">
+											{item.title}
+										</h3>
+										<p className="text-muted-foreground mt-3 text-[14px] leading-relaxed">
+											{item.body}
+										</p>
+									</div>
+								</Reveal>
+							))}
+						</div>
+
+						<Reveal className="mt-16">
+							<div className="border-border bg-panel flex flex-col gap-6 rounded-3xl border p-7 md:flex-row md:items-center md:p-10">
+								<div className="md:max-w-[38ch]">
+									<h3 className="text-[20px] font-medium tracking-tight">
+										Hands on the keys
+									</h3>
+									<p className="text-muted-foreground mt-2 text-[14.5px] leading-relaxed">
+										Every common action is one key away, and the command menu
+										reaches the rest.
+									</p>
+								</div>
+								<div className="flex flex-wrap gap-x-5 gap-y-3 md:ml-auto md:max-w-[420px] md:justify-end">
 									{SHORTCUTS.map(([key, label]) => (
 										<span
 											key={key}
-											className="text-muted-foreground flex items-center gap-2 text-[13px]"
+											className="text-muted-foreground flex items-center gap-2 text-[13.5px]"
 										>
-											<Key>{key}</Key>
+											<kbd className="border-border bg-background text-foreground inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 font-sans text-[13px] font-medium shadow-[0_2px_0_var(--border)]">
+												{key}
+											</kbd>
 											{label}
 										</span>
 									))}
 								</div>
-							}
-						>
-							Write, reply, archive and move through your mail without reaching
-							for the mouse. A command menu finds everything else.
-						</Feature>
-
-						<Feature
-							icon={AtSign}
-							title="Addresses and aliases"
-							className="md:col-span-2"
-						>
-							Give each person an address, add aliases like sales@ that land in
-							the same inbox, and catch mail sent to names that do not exist.
-						</Feature>
-
-						<Feature
-							icon={ShieldCheck}
-							title="Mail that arrives"
-							className="md:col-span-2"
-						>
-							Outgoing mail is signed for your domain with DKIM, and SPF and
-							DMARC are set up with you, so other providers can trust what you
-							send.
-						</Feature>
-
-						<Feature
-							icon={Search}
-							title="Quiet by default"
-							className="md:col-span-2"
-						>
-							Spam is filtered before it reaches you, tracking images stay
-							blocked until you allow them, and search runs across all of your
-							mail.
-						</Feature>
+							</div>
+						</Reveal>
 					</div>
-				</Section>
+				</section>
 
 				{/* How it works */}
-				<Section
-					id="how"
-					eyebrow="How it works"
-					title="From your domain to a working inbox in three steps."
-				>
-					<ol className="grid gap-4 md:grid-cols-3">
-						{STEPS.map((step, index) => (
-							<li
-								key={step.title}
-								className="border-border relative rounded-2xl border p-6 md:p-7"
-							>
-								<span className="text-subtle font-mono text-[12px]">
-									0{index + 1}
-								</span>
-								<h3 className="mt-6 text-[16px] font-semibold tracking-tight">
-									{step.title}
-								</h3>
-								<p className="text-muted-foreground mt-2 text-[14px] leading-relaxed">
-									{step.body}
-								</p>
-							</li>
-						))}
-					</ol>
-				</Section>
-
-				{/* Pricing */}
-				<Section
-					id="pricing"
-					eyebrow="Pricing"
-					title="Free while we are in private beta."
-					lead="Everything is included for the people we invite. Paid plans come later, and you will hear from us well before anything changes."
-				>
-					<div className="border-border bg-panel grid gap-8 rounded-2xl border p-6 md:grid-cols-[1fr_1.2fr] md:p-10">
-						<div>
-							<p className="text-muted-foreground text-[13px] font-medium">
-								Private beta
-							</p>
-							<p className="mt-3 flex items-baseline gap-2">
-								<span className="text-[48px] leading-none font-semibold tracking-[-0.03em]">
-									$0
-								</span>
-								<span className="text-muted-foreground text-[14px]">
-									during the beta
-								</span>
-							</p>
-							<a
-								href="#access"
-								className={`${cta} bg-primary text-primary-foreground mt-8 hover:opacity-90`}
-							>
-								Request access
-							</a>
-						</div>
-						<ul className="grid content-start gap-3 text-[14px] sm:grid-cols-2">
-							{INCLUDED.map((item) => (
-								<li key={item} className="flex items-start gap-2.5">
-									<Check
-										className="text-success mt-0.5 size-4 shrink-0"
-										strokeWidth={2.25}
-									/>
-									{item}
+				<section id="how" className="scroll-mt-24 pb-24 md:pb-32">
+					<div className="mx-auto max-w-[1180px] px-5 md:px-8">
+						<Reveal>
+							<Heading className="max-w-[18ch]">
+								From your domain to a working inbox in three steps
+							</Heading>
+						</Reveal>
+						<ol className="mt-14 grid gap-5 md:grid-cols-3">
+							{STEPS.map((step, index) => (
+								<li key={step.title}>
+									<Reveal delay={index * 110} className="h-full">
+										<div className="border-border bg-panel h-full rounded-3xl border p-7 transition-transform duration-300 hover:-translate-y-1">
+											<span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-full text-[14px] font-medium">
+												{index + 1}
+											</span>
+											<h3 className="mt-8 text-[18px] font-medium tracking-tight">
+												{step.title}
+											</h3>
+											<p className="text-muted-foreground mt-2 text-[14.5px] leading-relaxed">
+												{step.body}
+											</p>
+										</div>
+									</Reveal>
 								</li>
 							))}
-						</ul>
+						</ol>
 					</div>
-				</Section>
+				</section>
+
+				{/* Pricing */}
+				<section id="pricing" className="scroll-mt-24 pb-24 md:pb-32">
+					<div className="mx-auto max-w-[1180px] px-5 md:px-8">
+						<Reveal>
+							<Heading className="max-w-[14ch]">
+								Free while we are in private beta
+							</Heading>
+							<p className="text-muted-foreground mt-5 max-w-[58ch] text-[16px] leading-relaxed">
+								Everything is included for the people we invite. Paid plans come
+								later, and you will hear from us well before anything changes.
+							</p>
+						</Reveal>
+						<Reveal className="mt-12">
+							<div className="border-border bg-panel grid gap-10 rounded-3xl border p-7 md:grid-cols-[1fr_1.2fr] md:p-12">
+								<div>
+									<p className="text-muted-foreground text-[14px] font-medium">
+										Private beta
+									</p>
+									<p className="mt-4 flex items-baseline gap-2">
+										<span className="text-[56px] leading-none font-medium tracking-[-0.04em]">
+											$0
+										</span>
+										<span className="text-muted-foreground text-[14.5px]">
+											during the beta
+										</span>
+									</p>
+									<a href="#access" className={`${primary} mt-9`}>
+										Request access
+									</a>
+								</div>
+								<ul className="grid content-start gap-3.5 text-[14.5px] sm:grid-cols-2">
+									{INCLUDED.map((item) => (
+										<li key={item} className="flex items-start gap-2.5">
+											<Check
+												className="text-success mt-0.5 size-4 shrink-0"
+												strokeWidth={2.25}
+											/>
+											{item}
+										</li>
+									))}
+								</ul>
+							</div>
+						</Reveal>
+					</div>
+				</section>
 
 				{/* FAQ */}
-				<Section id="faq" eyebrow="FAQ" title="Questions people ask first.">
-					<div className="border-border divide-border max-w-[760px] divide-y rounded-2xl border">
-						{FAQ.map(({ q, a }) => (
-							<details key={q} className="group px-6 py-1">
-								<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded py-4 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
-									{q}
-									<span
-										aria-hidden
-										className="text-subtle text-[20px] leading-none font-light transition-transform group-open:rotate-45"
-									>
-										+
-									</span>
-								</summary>
-								<p className="text-muted-foreground max-w-[62ch] pb-5 text-[14px] leading-relaxed">
-									{a}
-								</p>
-							</details>
-						))}
+				<section id="faq" className="scroll-mt-24 pb-24 md:pb-32">
+					<div className="mx-auto grid max-w-[1180px] gap-10 px-5 md:grid-cols-[1fr_1.4fr] md:px-8">
+						<Reveal>
+							<Heading className="max-w-[10ch]">
+								Questions people ask first
+							</Heading>
+						</Reveal>
+						<Reveal delay={100}>
+							<div className="border-border divide-border divide-y border-y">
+								{FAQ.map(({ q, a }) => (
+									<details key={q} className="group">
+										<summary className="focus-ring flex cursor-pointer list-none items-center justify-between gap-4 rounded py-5 text-[16px] font-medium [&::-webkit-details-marker]:hidden">
+											{q}
+											<span
+												aria-hidden
+												className="text-muted-foreground text-[22px] leading-none font-light transition-transform duration-300 group-open:rotate-45"
+											>
+												+
+											</span>
+										</summary>
+										<p className="text-muted-foreground max-w-[62ch] pb-6 text-[14.5px] leading-relaxed">
+											{a}
+										</p>
+									</details>
+								))}
+							</div>
+						</Reveal>
 					</div>
-				</Section>
+				</section>
 
 				{/* Access */}
-				<section id="access" className="scroll-mt-20 pb-24 md:pb-32">
-					<div className="mx-auto max-w-[560px] px-5 text-center md:px-8">
-						<h2 className="text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] text-balance md:text-[40px]">
-							Put your domain to work.
-						</h2>
-						<p className="text-muted-foreground mx-auto mt-4 max-w-[44ch] text-[16px] leading-relaxed">
-							Tell us where to send your invite. It takes a few minutes to set
-							up once you are in.
-						</p>
-						<div className="mt-8">
-							<AccessForm />
+				<section id="access" className="scroll-mt-24 px-3 pb-6 md:px-6">
+					<Reveal>
+						<div className="relative mx-auto max-w-[1420px] overflow-hidden rounded-[28px] px-5 py-16 md:py-24">
+							<div aria-hidden className="aurora absolute inset-0" />
+							<div className="relative mx-auto max-w-[540px] text-center">
+								<h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em] text-balance text-[#17171a] md:text-[44px] dark:text-white">
+									Put your domain to work
+								</h2>
+								<p className="mx-auto mt-4 max-w-[44ch] text-[16px] leading-relaxed text-[#17171a]/75 dark:text-white/75">
+									Tell us where to send your invite. It takes a few minutes to
+									set up once you are in.
+								</p>
+								<div className="mt-8 rounded-xl shadow-[0_30px_80px_-20px_rgb(0_0_0/0.35)]">
+									<AccessForm />
+								</div>
+							</div>
 						</div>
-					</div>
+					</Reveal>
 				</section>
 			</main>
 
-			<footer className="border-border border-t">
-				<div className="text-muted-foreground mx-auto flex max-w-[1080px] flex-wrap items-center gap-x-6 gap-y-3 px-5 py-8 text-[13px] md:px-8">
+			<footer>
+				<div className="text-muted-foreground mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-10 text-[13.5px] max-sm:flex-col max-sm:items-start md:px-8">
 					<Wordmark className="text-foreground" />
 					<span>Email on your own domain.</span>
-					<span className="ml-auto flex items-center gap-6">
+					<span className="flex items-center gap-6 sm:ml-auto">
 						<Link
 							href="/login"
-							className="hover:text-foreground transition-colors"
+							className="hover:text-foreground -my-2 py-2 transition-colors"
 						>
-							Sign in
+							Log in
 						</Link>
 						<span>© {new Date().getFullYear()}</span>
 					</span>
