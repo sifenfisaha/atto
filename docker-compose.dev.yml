@@ -1,0 +1,19 @@
+# Local mail server for development. Everything binds to localhost only.
+#
+#   bun run mail:dev      start it and run first-time setup
+#   bun run mail:down     stop it (data stays in .data/stalwart)
+name: mail-dev
+
+services:
+  stalwart:
+    image: stalwartlabs/stalwart:latest
+    container_name: mail-stalwart-dev
+    ports:
+      - "127.0.0.1:8580:8080" # HTTP: JMAP and management
+      - "127.0.0.1:2525:25" # SMTP
+      - "127.0.0.1:2587:587" # Submission
+      - "127.0.0.1:2143:143" # IMAP
+    volumes:
+      - ./.data/stalwart/etc:/etc/stalwart
+      - ./.data/stalwart/var:/var/lib/stalwart
+    restart: unless-stopped

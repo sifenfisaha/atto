@@ -1,0 +1,7 @@
+[Unit]
+Description=Give the seefun.dev mail server the certificate Caddy keeps renewed
+After=docker.service caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/seefun-mail-server/cert-sync.py

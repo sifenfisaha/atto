@@ -1,0 +1,186 @@
+import {
+	createFolder,
+	deleteFolder,
+	destroyEmails,
+	emptyFolder,
+	getThread,
+	listFolders,
+	listThreads,
+	renameFolder,
+	saveDraft,
+	sendEmail,
+	updateThreads,
+} from "@mail/jmap/mail";
+import { z } from "zod";
+
+import { protectedProcedure } from "../index";
+import { mailClient } from "../mail";
+
+const address = z.object({ name: z.string().nullable(), email: z.email() });
+
+const outgoing = z.object({
+	mailboxId: z.string(),
+	from: z.email().optional(),
+	to: z.array(address).max(100),
+	cc: z.array(address).max(100).optional(),
+	bcc: z.array(address).max(100).optional(),
+	subject: z.string().max(998),
+	text: z.string().max(2_000_000),
+	inReplyTo: z.array(z.string()).optional(),
+	references: z.array(z.string()).optional(),
+	attachments: z
+		.array(z.object({ blobId: z.string(), name: z.string(), type: z.string() }))
+		.max(50)
+		.optional(),
+	draftId: z.string().optional(),
+});
+
+const client = (
+	context: Parameters<typeof mailClient>[0] & {
+		session: { user: { id: string } };
+	},
+	id: string,
+) => mailClient(context, context.session.user.id, id);
+
+export const mailRouter = {
+	folders: protectedProcedure
+		.input(z.object({ mailboxId: z.string() }))
+		.handler(async ({ context, input }) =>
+			listFolders(await client(context, input.mailboxId)),
+		),
+
+	threads: protectedProcedure
+		.input(
+			z.object({
+				mailboxId: z.string(),
+				folderId: z.string().optional(),
+				starred: z.boolean().optional(),
+				unread: z.boolean().optional(),
+				query: z.string().max(500).optional(),
+				excludeFolderIds: z.array(z.string()).optional(),
+				position: z.number().int().min(0).default(0),
+				limit: z.number().int().min(1).max(100).default(50),
+			}),
+		)
+		.handler(async ({ context, input }) =>
+			listThreads(
+				await client(context, input.mailboxId),
+				{
+					mailboxId: input.folderId,
+					starred: input.starred,
+					unread: input.unread,
+					query: input.query,
+					excludeMailboxIds: input.excludeFolderIds,
+				},
+				{ position: input.position, limit: input.limit },
+			),
+		),
+
+	thread: protectedProcedure
+		.input(z.object({ mailboxId: z.string(), threadId: z.string() }))
+		.handler(async ({ context, input }) =>
+			getThread(await client(context, input.mailboxId), input.threadId),
+		),
+
+	send: protectedProcedure
+		.input(outgoing)
+		.handler(async ({ context, input }) => {
+			const { mailboxId, ...email } = input;
+			return { id: await sendEmail(await client(context, mailboxId), email) };
+		}),
+
+	saveDraft: protectedProcedure
+		.input(outgoing)
+		.handler(async ({ context, input }) => {
+			const { mailboxId, ...email } = input;
+			return { id: await saveDraft(await client(context, mailboxId), email) };
+		}),
+
+	update: protectedProcedure
+		.input(
+			z.object({
+				mailboxId: z.string(),
+				threadIds: z.array(z.string()).min(1).max(200),
+				action: z.enum([
+					"read",
+					"unread",
+					"star",
+					"unstar",
+					"archive",
+					"inbox",
+					"trash",
+					"spam",
+					"delete",
+				]),
+				fromFolderId: z.string().optional(),
+			}),
+		)
+		.handler(async ({ context, input }) => {
+			await updateThreads(
+				await client(context, input.mailboxId),
+				input.threadIds,
+				input.action,
+				input.fromFolderId,
+			);
+		}),
+
+	/** Permanently deletes single messages, e.g. a discarded draft. */
+	destroy: protectedProcedure
+		.input(
+			z.object({
+				mailboxId: z.string(),
+				emailIds: z.array(z.string()).min(1).max(200),
+			}),
+		)
+		.handler(async ({ context, input }) => {
+			await destroyEmails(
+				await client(context, input.mailboxId),
+				input.emailIds,
+			);
+		}),
+
+	createFolder: protectedProcedure
+		.input(
+			z.object({
+				mailboxId: z.string(),
+				name: z.string().trim().min(1).max(100),
+			}),
+		)
+		.handler(async ({ context, input }) => ({
+			id: await createFolder(
+				await client(context, input.mailboxId),
+				input.name,
+			),
+		})),
+
+	renameFolder: protectedProcedure
+		.input(
+			z.object({
+				mailboxId: z.string(),
+				folderId: z.string(),
+				name: z.string().trim().min(1).max(100),
+			}),
+		)
+		.handler(async ({ context, input }) => {
+			await renameFolder(
+				await client(context, input.mailboxId),
+				input.folderId,
+				input.name,
+			);
+		}),
+
+	deleteFolder: protectedProcedure
+		.input(z.object({ mailboxId: z.string(), folderId: z.string() }))
+		.handler(async ({ context, input }) => {
+			await deleteFolder(
+				await client(context, input.mailboxId),
+				input.folderId,
+			);
+		}),
+
+	emptyFolder: protectedProcedure
+		.input(z.object({ mailboxId: z.string(), folderId: z.string() }))
+		.handler(async ({ context, input }) => {
+			await emptyFolder(await client(context, input.mailboxId), input.folderId);
+		}),
+};

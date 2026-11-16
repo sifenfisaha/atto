@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly backup of seefun.dev mail
+
+[Timer]
+# 03:30 UTC, when a few seconds of mail server downtime matter least.
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

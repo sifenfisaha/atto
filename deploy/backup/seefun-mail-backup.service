@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up seefun.dev mail (mail data, app database, settings)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/seefun-mail-backup/backup.sh
+Nice=10
+IOSchedulingClass=idle

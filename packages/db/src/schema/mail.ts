@@ -1,0 +1,38 @@
+import { sql } from "drizzle-orm";
+import {
+	index,
+	integer,
+	sqliteTable,
+	text,
+	uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+import { user } from "./auth";
+
+/**
+ * A mail address the user owns. Each one is an account on the mail server;
+ * the app keeps its generated password (encrypted) to open sessions for it.
+ */
+export const mailbox = sqliteTable(
+	"mailbox",
+	{
+		id: text("id").primaryKey(),
+		userId: text("user_id")
+			.notNull()
+			.references(() => user.id, { onDelete: "cascade" }),
+		email: text("email").notNull(),
+		displayName: text("display_name").notNull(),
+		/** Account id on the mail server. */
+		accountId: text("account_id").notNull(),
+		/** Encrypted mail server password. */
+		secret: text("secret").notNull(),
+		sortOrder: integer("sort_order").default(0).notNull(),
+		createdAt: integer("created_at", { mode: "timestamp_ms" })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.notNull(),
+	},
+	(table) => [
+		index("mailbox_userId_idx").on(table.userId),
+		uniqueIndex("mailbox_email_idx").on(table.email),
+	],
+);

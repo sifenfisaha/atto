@@ -1,0 +1,27 @@
+{
+	"name": "@mail/api",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./*": "./src/*.ts"
+	},
+	"scripts": {
+		"build": "tsc -b",
+		"check-types": "tsc -b"
+	},
+	"dependencies": {
+		"@mail/auth": "workspace:*",
+		"@mail/db": "workspace:*",
+		"@mail/jmap": "workspace:*",
+		"drizzle-orm": "catalog:",
+		"@orpc/client": "catalog:",
+		"@orpc/openapi": "catalog:",
+		"@orpc/server": "catalog:",
+		"@orpc/zod": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@mail/config": "workspace:*",
+		"typescript": "catalog:"
+	}
+}

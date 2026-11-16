@@ -1,0 +1,117 @@
+@import "@mail/ui/globals.css";
+
+/*
+ * Visual language: dense, quiet, keyboard-first. Near-black canvas, hairline
+ * borders, one accent. Light theme mirrors the same structure.
+ */
+:root {
+	--background: #fbfbfb;
+	--panel: #ffffff;
+	--foreground: #1a1a1c;
+	--muted-foreground: #6b6f76;
+	--subtle: #9a9da3;
+	--border: #e8e8ea;
+	--input: #dedee1;
+	--hover: rgb(0 0 0 / 4%);
+	--active: rgb(0 0 0 / 7%);
+	--primary: #17171a;
+	--primary-foreground: #ffffff;
+	--popover: #ffffff;
+	--popover-foreground: #1a1a1c;
+	--muted: #f3f3f4;
+	--accent: #f0f0f2;
+	--accent-foreground: #1a1a1c;
+	--brand: #5e6ad2;
+	--destructive: #d93f3f;
+	--success: #2f9e63;
+	--warning: #c08a1a;
+	--ring: #5e6ad2;
+	--radius: 0.5rem;
+	--shadow-pop: 0 0 0 1px rgb(0 0 0 / 6%), 0 8px 30px rgb(0 0 0 / 12%);
+}
+
+.dark {
+	--background: #08090a;
+	--panel: #0f1011;
+	--foreground: #f7f8f8;
+	--muted-foreground: #8a8f98;
+	--subtle: #62666d;
+	--border: rgb(255 255 255 / 8%);
+	--input: rgb(255 255 255 / 12%);
+	--hover: rgb(255 255 255 / 5%);
+	--active: rgb(255 255 255 / 8%);
+	--primary: #f7f8f8;
+	--primary-foreground: #08090a;
+	--popover: #17181a;
+	--popover-foreground: #f7f8f8;
+	--muted: #151618;
+	--accent: #1c1d20;
+	--accent-foreground: #f7f8f8;
+	--brand: #7c86e8;
+	--destructive: #eb5757;
+	--success: #4cb782;
+	--warning: #f2c94c;
+	--ring: #7c86e8;
+	--shadow-pop: 0 0 0 1px rgb(255 255 255 / 8%), 0 16px 48px rgb(0 0 0 / 60%);
+}
+
+@theme inline {
+	--font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+	--font-mono: var(--font-geist-mono), ui-monospace, monospace;
+	--color-panel: var(--panel);
+	--color-subtle: var(--subtle);
+	--color-hover: var(--hover);
+	--color-active: var(--active);
+	--color-brand: var(--brand);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--shadow-pop: var(--shadow-pop);
+}
+
+@layer base {
+	html {
+		color-scheme: light;
+	}
+	html.dark {
+		color-scheme: dark;
+	}
+	body {
+		font-size: 13px;
+		line-height: 1.5;
+		letter-spacing: -0.006em;
+		font-feature-settings: "cv11", "ss01";
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+	::selection {
+		background: color-mix(in oklab, var(--brand) 35%, transparent);
+	}
+	button,
+	[role="button"],
+	a {
+		cursor: pointer;
+	}
+	/* Thin, unobtrusive scrollbars. */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--active) transparent;
+	}
+}
+
+@utility focus-ring {
+	outline: none;
+	&:focus-visible {
+		box-shadow:
+			0 0 0 2px var(--background),
+			0 0 0 4px var(--ring);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}

@@ -1,0 +1,11 @@
+[Unit]
+Description=Check hourly for a renewed mail server certificate
+
+[Timer]
+OnBootSec=3min
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

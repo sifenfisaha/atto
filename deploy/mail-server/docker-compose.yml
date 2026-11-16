@@ -1,0 +1,26 @@
+# Stalwart mail server for seefun.dev. Lives on the host at /opt/seefun-mail-server.
+#
+# Mail ports are public. The HTTP port (JMAP and management) is loopback only:
+# the web app talks to it directly, and nothing else should.
+name: seefun-mail-server
+
+services:
+  stalwart:
+    # Stalwart v1.1.0, pinned by digest so a restart never changes the version.
+    # To upgrade: read the release notes, back up ./data, then change this line.
+    image: stalwartlabs/stalwart@sha256:f772aa6ef8cd8018969fa491640f1436b0270eb14e2c219b5f37f1a77020837e
+    container_name: seefun-mail-server
+    ports:
+      - "25:25" # SMTP: mail arriving from other servers
+      - "465:465" # Submission over TLS: mail apps sending
+      - "993:993" # IMAP over TLS: mail apps reading
+      - "127.0.0.1:8580:8080" # HTTP: JMAP and management, for the web app
+    volumes:
+      - ./etc:/etc/stalwart
+      - ./data:/var/lib/stalwart
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
