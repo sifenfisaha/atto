@@ -17,6 +17,12 @@ export type AuthConfig = {
 	BETTER_AUTH_SECRET: string;
 };
 
+export type AuthMailer = (message: {
+	to: string;
+	subject: string;
+	text: string;
+}) => Promise<void>;
+
 /** The invite token sent with a sign-up request, if any. */
 function inviteTokenFrom(context: unknown): string | null {
 	const ctx = context as {
@@ -31,7 +37,11 @@ function inviteTokenFrom(context: unknown): string | null {
 	return typeof token === "string" && token ? token : null;
 }
 
-export function createAuth(env: AuthConfig, database: Database) {
+export function createAuth(
+	env: AuthConfig,
+	database: Database,
+	options: { productName: string; sendMail: AuthMailer },
+) {
 	const findInvite = async (email: string, token: string | null) => {
 		if (!token) return null;
 		const [row] = await database
@@ -48,7 +58,41 @@ export function createAuth(env: AuthConfig, database: Database) {
 			schema,
 		}),
 		trustedOrigins: [env.BETTER_AUTH_URL],
-		emailAndPassword: { enabled: true, minPasswordLength: 10 },
+		emailAndPassword: {
+			enabled: true,
+			minPasswordLength: 10,
+			// A reset link is good for an hour, and using it signs every device out.
+			resetPasswordTokenExpiresIn: 60 * 60,
+			revokeSessionsOnPasswordReset: true,
+			sendResetPassword: async ({ user, url }) => {
+				await options.sendMail({
+					to: user.email,
+					subject: `Reset your ${options.productName} password`,
+					text: [
+						`Hi ${user.name},`,
+						"",
+						`Someone asked to reset the password for your ${options.productName} account. If that was you, choose a new one here:`,
+						url,
+						"",
+						"The link works for one hour. If you did not ask for this, ignore this email and your password stays the same.",
+						"",
+						options.productName,
+					].join("\n"),
+				});
+			},
+		},
+		// Slows down password guessing and reset-email flooding.
+		rateLimit: {
+			enabled: true,
+			window: 60,
+			max: 100,
+			customRules: {
+				"/sign-in/email": { window: 60, max: 8 },
+				"/sign-up/email": { window: 60, max: 5 },
+				"/request-password-reset": { window: 300, max: 3 },
+				"/reset-password": { window: 60, max: 5 },
+			},
+		},
 		databaseHooks: {
 			user: {
 				create: {

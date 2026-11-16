@@ -1,6 +1,12 @@
 import { user } from "@mail/db/schema/auth";
 import { mailbox } from "@mail/db/schema/mail";
-import { domain, invite, waitlist, workspace } from "@mail/db/schema/workspace";
+import {
+	domain,
+	invite,
+	waitlist,
+	workspace,
+	workspaceMember,
+} from "@mail/db/schema/workspace";
 import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
@@ -11,7 +17,9 @@ import {
 	publicProcedure,
 	workspaceProcedure,
 } from "../index";
-import { planFor } from "../plans";
+import { assertRate, sendingLimits, sentLastDay } from "../limits";
+import { PRODUCT, planFor } from "../plans";
+import { sendSystemMail } from "../system-mail";
 
 const token = () => {
 	const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -46,6 +54,11 @@ export const workspaceRouter = {
 			name: context.workspace.name,
 			role: context.workspace.role,
 			plan: { ...plan, name: context.workspace.plan },
+			suspended: context.workspace.status === "suspended",
+			sending: {
+				...sendingLimits(context.workspace),
+				sentLastDay: await sentLastDay(context.db, context.workspace.id),
+			},
 			usage: { domains: domains?.value ?? 0, addresses: addresses?.value ?? 0 },
 			isOperator: admin,
 		};
@@ -81,6 +94,7 @@ export const accessRouter = {
 		.handler(async ({ context, input }) => {
 			// Quietly accept and drop automated submissions.
 			if (input.website) return { ok: true };
+			assertRate(`access:${context.ip ?? "unknown"}`, 5, 60 * 60 * 1000);
 			const [total] = await context.db
 				.select({ value: count() })
 				.from(waitlist);
@@ -154,6 +168,8 @@ export const adminRouter = {
 			z.object({
 				email: z.email().max(254),
 				note: z.string().trim().max(200).optional(),
+				/** Email the invite link to the person, from the service's own address. */
+				send: z.boolean().default(true),
 			}),
 		)
 		.handler(async ({ context, input }) => {
@@ -163,10 +179,11 @@ export const adminRouter = {
 				.from(user)
 				.where(eq(user.email, email))
 				.limit(1);
-			if (existing)
+			if (existing) {
 				throw new ORPCError("CONFLICT", {
 					message: `${email} already has an account`,
 				});
+			}
 
 			const value = token();
 			await context.db.insert(invite).values({
@@ -180,7 +197,107 @@ export const adminRouter = {
 				.update(waitlist)
 				.set({ invitedAt: new Date() })
 				.where(eq(waitlist.email, email));
-			return { token: value, email };
+
+			// The invite exists either way; if the email fails the operator can
+			// still copy the link.
+			let sent = false;
+			let sendError: string | null = null;
+			if (input.send) {
+				try {
+					await sendSystemMail(context.mail, {
+						to: email,
+						subject: `Your invite to ${PRODUCT}`,
+						text: [
+							"Hi,",
+							"",
+							`You're invited to ${PRODUCT}: email on your own domain, in a fast, quiet inbox.`,
+							"",
+							"Create your account here:",
+							`${context.mail.appUrl}/signup?invite=${value}`,
+							"",
+							"The link works once and only for this email address.",
+							"",
+							`${PRODUCT}`,
+						].join("\n"),
+					});
+					sent = true;
+				} catch (error) {
+					sendError =
+						error instanceof Error
+							? error.message
+							: "The email could not be sent";
+				}
+			}
+			return { token: value, email, sent, sendError };
+		}),
+
+	/** Every workspace, with what it holds and how much it has been sending. */
+	workspaces: adminProcedure.handler(async ({ context }) => {
+		const rows = await context.db
+			.select({
+				id: workspace.id,
+				name: workspace.name,
+				plan: workspace.plan,
+				status: workspace.status,
+				createdAt: workspace.createdAt,
+				owner: user.email,
+			})
+			.from(workspace)
+			.leftJoin(
+				workspaceMember,
+				and(
+					eq(workspaceMember.workspaceId, workspace.id),
+					eq(workspaceMember.role, "owner"),
+				),
+			)
+			.leftJoin(user, eq(user.id, workspaceMember.userId))
+			.orderBy(desc(workspace.createdAt))
+			.limit(500);
+		return Promise.all(
+			rows.map(async (row) => {
+				const [[domains], [addresses], sent] = await Promise.all([
+					context.db
+						.select({ value: count() })
+						.from(domain)
+						.where(eq(domain.workspaceId, row.id)),
+					context.db
+						.select({ value: count() })
+						.from(mailbox)
+						.where(eq(mailbox.workspaceId, row.id)),
+					sentLastDay(context.db, row.id),
+				]);
+				return {
+					...row,
+					domains: domains?.value ?? 0,
+					addresses: addresses?.value ?? 0,
+					sentLastDay: sent,
+				};
+			}),
+		);
+	}),
+
+	/** Suspends or restores a workspace. Suspended workspaces cannot send. */
+	setStatus: adminProcedure
+		.input(
+			z.object({ id: z.string(), status: z.enum(["active", "suspended"]) }),
+		)
+		.handler(async ({ context, input }) => {
+			const [target] = await context.db
+				.select({ plan: workspace.plan })
+				.from(workspace)
+				.where(eq(workspace.id, input.id))
+				.limit(1);
+			if (!target)
+				throw new ORPCError("NOT_FOUND", { message: "Workspace not found" });
+			if (target.plan === "internal" && input.status === "suspended") {
+				throw new ORPCError("BAD_REQUEST", {
+					message: "The operator workspace cannot be suspended",
+				});
+			}
+			await context.db
+				.update(workspace)
+				.set({ status: input.status })
+				.where(eq(workspace.id, input.id));
 		}),
 
 	revokeInvite: adminProcedure

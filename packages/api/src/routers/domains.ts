@@ -15,6 +15,7 @@ import { z } from "zod";
 import type { Context } from "../context";
 import { checkRecords, hasTxtRecord } from "../dns";
 import { workspaceProcedure } from "../index";
+import { assertActive } from "../limits";
 import { adminClient } from "../mail";
 import { planFor, VERIFY_LABEL, verifyValue } from "../plans";
 
@@ -139,6 +140,7 @@ export const domainsRouter = {
 			}),
 		)
 		.handler(async ({ context, input }) => {
+			assertActive(context.workspace);
 			const plan = planFor(context.workspace.plan);
 			const [used] = await context.db
 				.select({ value: count() })
@@ -175,6 +177,7 @@ export const domainsRouter = {
 		.handler(async ({ context, input }) => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
 			if (row.serverId) return { active: true };
+			assertActive(context.workspace);
 
 			const proven = await hasTxtRecord(
 				`${VERIFY_LABEL}.${row.name}`,

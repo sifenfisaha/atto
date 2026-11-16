@@ -59,6 +59,8 @@ export const workspaceProcedure = protectedProcedure.use(
 				id: workspace.id,
 				name: workspace.name,
 				plan: workspace.plan,
+				status: workspace.status,
+				createdAt: workspace.createdAt,
 				role: workspaceMember.role,
 			})
 			.from(workspaceMember)

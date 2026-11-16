@@ -24,6 +24,10 @@ export const workspace = sqliteTable("workspace", {
 	name: text("name").notNull(),
 	/** Decides the limits that apply; see `PLANS` in the API package. */
 	plan: text("plan").default("beta").notNull(),
+	/** A suspended workspace can read its mail but not send or add anything. */
+	status: text("status", { enum: ["active", "suspended"] })
+		.default("active")
+		.notNull(),
 	createdAt: createdAt(),
 });
 
@@ -111,3 +115,24 @@ export const platformAdmin = sqliteTable("platform_admin", {
 		.references(() => user.id, { onDelete: "cascade" }),
 	createdAt: createdAt(),
 });
+
+/**
+ * One row per message sent, with how many people it went to. Sending limits
+ * are counted from this, and it shows the operator who is sending how much.
+ */
+export const sendEvent = sqliteTable(
+	"send_event",
+	{
+		id: text("id").primaryKey(),
+		workspaceId: text("workspace_id")
+			.notNull()
+			.references(() => workspace.id, { onDelete: "cascade" }),
+		mailboxId: text("mailbox_id").notNull(),
+		recipients: integer("recipients").notNull(),
+		createdAt: createdAt(),
+	},
+	(table) => [
+		index("send_event_workspace_idx").on(table.workspaceId, table.createdAt),
+		index("send_event_mailbox_idx").on(table.mailboxId, table.createdAt),
+	],
+);

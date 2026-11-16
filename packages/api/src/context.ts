@@ -8,12 +8,16 @@ export type MailConfig = {
 	adminPassword: string;
 	/** Key material used to encrypt stored mailbox passwords. */
 	secretKey: string;
+	/** Public URL of the web app, for links in emails the service sends. */
+	appUrl: string;
 };
 
 export type Context = {
 	session: Session | null;
 	db: Database;
 	mail: MailConfig;
+	/** Address of the caller, for rate limiting public endpoints. */
+	ip: string | null;
 };
 
 /** The environment values the mail configuration is built from. */
@@ -22,6 +26,7 @@ export type MailEnv = {
 	STALWART_ADMIN_USER: string;
 	STALWART_ADMIN_PASSWORD: string;
 	BETTER_AUTH_SECRET: string;
+	BETTER_AUTH_URL: string;
 };
 
 /**
@@ -38,5 +43,6 @@ export function createMailConfig(env: MailEnv): MailConfig {
 		adminUser: env.STALWART_ADMIN_USER,
 		adminPassword: env.STALWART_ADMIN_PASSWORD,
 		secretKey: env.BETTER_AUTH_SECRET,
+		appUrl: env.BETTER_AUTH_URL.replace(/\/+$/, ""),
 	};
 }

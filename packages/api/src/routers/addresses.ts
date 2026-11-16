@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import type { Context } from "../context";
 import { workspaceProcedure } from "../index";
+import { assertActive } from "../limits";
 import { adminClient, findWorkspaceMailbox } from "../mail";
 import { planFor } from "../plans";
 
@@ -85,6 +86,7 @@ export const addressesRouter = {
 			}),
 		)
 		.handler(async ({ context, input }) => {
+			assertActive(context.workspace);
 			const plan = planFor(context.workspace.plan);
 			const [used] = await context.db
 				.select({ value: count() })

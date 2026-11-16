@@ -20,6 +20,11 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
 - **Invite only.** The first person to sign up sets the service up and becomes its operator.
   After that, sign-up needs a personal invite link, which the operator creates on the Invites
   page. The landing page collects access requests.
+- **Sending limits.** Each address and workspace can write to a limited number of people per
+  day, lower for a workspace's first week. The operator can suspend a workspace, which stops it
+  sending or adding anything while leaving its mail readable.
+- **Service email.** Invites and password resets are sent from `no-reply@<operator's domain>`
+  through the service's own mail server. The account is created on first use.
 - **Domain ownership.** A domain only becomes active on the mail server after its owner
   publishes a verification record in DNS.
 
@@ -93,8 +98,9 @@ commands, and what is still open.
 
 - Team members: a workspace has one login today; separate logins per person are not built.
 - Billing and paid plans. Limits per plan live in `packages/api/src/plans.ts`.
-- Email verification and password reset for accounts.
-- Sending limits per address and other abuse controls.
+- Email verification for accounts (invites are tied to an email address instead).
+- Server-side sending limits. Limits are enforced by the app, which is the only way to send
+  today; they must move to the mail server before mail apps can connect directly.
 - Terms of service and a privacy policy, which a public launch needs.
 - Rich-text composing (messages are sent as plain text), signatures, contact autocomplete.
 - Filters and rules, snooze, scheduled send, vacation replies.
