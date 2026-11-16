@@ -79,7 +79,7 @@ export default function LoginPage() {
 				</Button>
 				<Link
 					href="/forgot-password"
-					className="text-muted-foreground hover:text-foreground focus-ring -mt-1 self-center rounded text-[13px]"
+					className="text-muted-foreground hover:text-foreground focus-ring -mt-1 self-center rounded px-2 py-2 text-[13px]"
 				>
 					Forgot your password?
 				</Link>

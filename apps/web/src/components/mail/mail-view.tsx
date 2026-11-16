@@ -85,13 +85,13 @@ function Row({
 						"focus-ring size-3.5 place-items-center rounded-[4px] border",
 						checked
 							? "border-brand bg-brand grid text-white"
-							: "border-input hidden group-hover:grid",
+							: "border-input hidden md:group-hover:grid",
 					)}
 				>
 					{checked ? <Check className="size-2.5" strokeWidth={3} /> : null}
 				</button>
 				{thread.unread && !checked ? (
-					<span className="bg-brand mt-[4px] size-1.5 rounded-full group-hover:hidden" />
+					<span className="bg-brand mt-[4px] size-1.5 rounded-full md:group-hover:hidden" />
 				) : null}
 			</div>
 
@@ -116,7 +116,7 @@ function Row({
 							{thread.messageCount}
 						</span>
 					) : null}
-					<span className="text-subtle ml-auto flex shrink-0 items-center gap-1.5 text-[12px] group-hover:invisible">
+					<span className="text-subtle ml-auto flex shrink-0 items-center gap-1.5 text-[12px] md:group-hover:invisible">
 						{thread.hasAttachment ? <Paperclip className="size-3" /> : null}
 						{thread.starred ? (
 							<Star className="fill-warning text-warning size-3" />
@@ -140,7 +140,7 @@ function Row({
 				</div>
 			</div>
 
-			<div className="border-border bg-popover shadow-pop absolute top-1.5 right-2 hidden items-center rounded-md border p-0.5 group-hover:flex">
+			<div className="border-border bg-popover shadow-pop absolute top-1.5 right-2 hidden items-center rounded-md border p-0.5 md:group-hover:flex">
 				{(
 					[
 						["archive", "Archive", Archive],
@@ -477,7 +477,7 @@ export function MailView({
 					selectedId ? "hidden" : "flex",
 				)}
 			>
-				<header className="border-border flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-3">
+				<header className="border-border flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-3 max-md:h-13 max-md:pl-2">
 					<Button
 						variant="ghost"
 						size="icon"
@@ -539,7 +539,7 @@ export function MailView({
 					</div>
 				</header>
 
-				<div className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-3">
+				<div className="border-border flex h-9 shrink-0 items-center gap-2 border-b px-3 max-md:h-11 max-md:px-4">
 					<Search className="text-subtle size-3.5 shrink-0" />
 					<input
 						ref={searchRef}
@@ -547,19 +547,19 @@ export function MailView({
 						onChange={(event) => setSearch(event.target.value)}
 						placeholder={`Search ${view.label.toLowerCase()}`}
 						aria-label={`Search ${view.label}`}
-						className="placeholder:text-subtle h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none"
+						className="placeholder:text-subtle h-full min-w-0 flex-1 bg-transparent text-[13px] outline-none max-sm:text-[16px]"
 					/>
 					{search ? (
 						<button
 							type="button"
 							aria-label="Clear search"
 							onClick={() => setSearch("")}
-							className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-5 place-items-center rounded"
+							className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-5 place-items-center rounded max-md:size-9"
 						>
 							<X className="size-3.5" />
 						</button>
 					) : (
-						<Kbd>/</Kbd>
+						<Kbd className="max-md:hidden">/</Kbd>
 					)}
 				</div>
 

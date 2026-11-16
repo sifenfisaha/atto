@@ -113,7 +113,7 @@ function RecipientField({
 					<span
 						key={address.email}
 						title={address.email}
-						className="border-border bg-hover flex h-6 max-w-full items-center gap-1 rounded-md border pr-0.5 pl-2 text-[12.5px]"
+						className="border-border bg-hover flex h-6 max-w-full items-center gap-1 rounded-md border pr-0.5 pl-2 text-[12.5px] max-md:h-8 max-md:pl-2.5 max-md:text-[14px]"
 					>
 						<span className="truncate">{address.name ?? address.email}</span>
 						<button
@@ -122,7 +122,7 @@ function RecipientField({
 							onClick={() =>
 								onChange(value.filter((a) => a.email !== address.email))
 							}
-							className="text-subtle hover:bg-active hover:text-foreground grid size-4 place-items-center rounded"
+							className="text-subtle hover:bg-active hover:text-foreground grid size-4 place-items-center rounded max-md:size-7"
 						>
 							<X className="size-3" />
 						</button>
@@ -156,7 +156,7 @@ function RecipientField({
 						}
 					}}
 					className={cn(
-						"placeholder:text-subtle h-6 min-w-32 flex-1 bg-transparent text-[13px] outline-none",
+						"placeholder:text-subtle h-6 min-w-32 flex-1 bg-transparent text-[13px] outline-none max-md:h-8 max-sm:text-[16px]",
 						invalid && "text-destructive",
 					)}
 				/>
@@ -372,7 +372,7 @@ export function Compose({
 						if (event.dataTransfer.files.length)
 							addFiles(event.dataTransfer.files);
 					}}
-					className="bg-popover text-popover-foreground shadow-pop fixed top-[8vh] left-1/2 z-50 flex max-h-[84vh] w-[calc(100vw-24px)] max-w-[720px] -translate-x-1/2 flex-col overflow-hidden rounded-xl transition-all duration-150 outline-none data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
+					className="bg-popover text-popover-foreground shadow-pop fixed top-[8vh] left-1/2 z-50 flex max-h-[84vh] w-[calc(100vw-24px)] max-w-[720px] -translate-x-1/2 flex-col overflow-hidden rounded-xl transition-all duration-150 outline-none data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:rounded-none"
 				>
 					<div className="border-border flex h-11 shrink-0 items-center gap-2 border-b pr-3 pl-5">
 						<Dialog.Title className="text-[13px] font-medium">
@@ -381,7 +381,7 @@ export function Compose({
 						<span className="text-subtle">·</span>
 						{senders.length > 1 ? (
 							<Menu>
-								<MenuTrigger className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground flex h-6 items-center gap-1 rounded-md px-1.5 text-[12.5px]">
+								<MenuTrigger className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground flex h-6 items-center gap-1 rounded-md px-1.5 text-[12.5px] max-md:h-9 max-md:text-[13.5px]">
 									{from}
 									<ChevronDown className="size-3" />
 								</MenuTrigger>
@@ -403,7 +403,7 @@ export function Compose({
 						)}
 						<Dialog.Close
 							aria-label="Close"
-							className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground ml-auto grid size-7 place-items-center rounded-md"
+							className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground ml-auto grid size-7 place-items-center rounded-md max-md:size-10"
 						>
 							<X className="size-4" />
 						</Dialog.Close>
@@ -420,7 +420,7 @@ export function Compose({
 								<button
 									type="button"
 									onClick={() => setShowCc(true)}
-									className="focus-ring text-subtle hover:bg-hover hover:text-foreground mt-1 rounded px-1.5 py-0.5 text-[12px]"
+									className="focus-ring text-subtle hover:bg-hover hover:text-foreground mt-1 rounded px-1.5 py-0.5 text-[12px] max-md:mt-0 max-md:px-2 max-md:py-2 max-md:text-[13px]"
 								>
 									Cc Bcc
 								</button>
@@ -451,7 +451,7 @@ export function Compose({
 							value={subject}
 							aria-label="Subject"
 							onChange={(event) => touch(setSubject)(event.target.value)}
-							className="h-full min-w-0 flex-1 bg-transparent text-[13px] font-medium outline-none"
+							className="h-full min-w-0 flex-1 bg-transparent text-[13px] font-medium outline-none max-sm:text-[16px]"
 						/>
 					</div>
 
@@ -461,7 +461,7 @@ export function Compose({
 						aria-label="Message"
 						onChange={(event) => touch(setText)(event.target.value)}
 						placeholder="Write your message…"
-						className="placeholder:text-subtle min-h-[220px] flex-1 resize-none bg-transparent px-5 py-4 text-[14px] leading-relaxed outline-none"
+						className="placeholder:text-subtle min-h-[220px] flex-1 resize-none bg-transparent px-5 py-4 text-[14px] leading-relaxed outline-none max-sm:text-[16px]"
 					/>
 
 					{uploads.length ? (
@@ -493,7 +493,7 @@ export function Compose({
 											);
 											setDirty(true);
 										}}
-										className="text-subtle hover:bg-active hover:text-foreground grid size-5 place-items-center rounded"
+										className="text-subtle hover:bg-active hover:text-foreground grid size-5 place-items-center rounded max-md:size-7"
 									>
 										<X className="size-3" />
 									</button>
@@ -538,7 +538,7 @@ export function Compose({
 						</span>
 						<Button variant="primary" loading={send.isPending} onClick={submit}>
 							Send
-							<Kbd className="text-primary-foreground/70 border-black/10 bg-black/10">
+							<Kbd className="text-primary-foreground/70 border-black/10 bg-black/10 max-md:hidden">
 								{mod} ↵
 							</Kbd>
 						</Button>

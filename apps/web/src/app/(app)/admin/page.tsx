@@ -35,7 +35,7 @@ async function copy(text: string, done: string) {
 
 function Stat({ label, value }: { label: string; value: number | undefined }) {
 	return (
-		<div className="border-border flex-1 rounded-lg border px-4 py-3">
+		<div className="border-border rounded-lg border px-4 py-3">
 			<div className="text-muted-foreground text-[12px]">{label}</div>
 			<div className="mt-0.5 text-[20px] font-semibold tracking-tight tabular-nums">
 				{value ?? "–"}
@@ -220,7 +220,7 @@ export default function AdminPage() {
 				</Button>
 			}
 		>
-			<div className="flex flex-wrap gap-3">
+			<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
 				<Stat label="Workspaces" value={overview.data?.workspaces} />
 				<Stat label="Domains" value={overview.data?.domains} />
 				<Stat label="Addresses" value={overview.data?.addresses} />
