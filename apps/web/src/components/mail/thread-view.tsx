@@ -149,7 +149,7 @@ function MessageCard({
 
 	return (
 		<article className="border-border border-b last:border-b-0">
-			<header className="flex items-start gap-3 px-6 py-4">
+			<header className="flex items-start gap-3 px-6 py-4 max-md:px-4">
 				<Avatar name={displayName(sender)} seed={sender?.email} size={32} />
 				<button
 					type="button"
@@ -165,7 +165,7 @@ function MessageCard({
 							{displayName(sender)}
 						</span>
 						{open && sender ? (
-							<span className="text-subtle truncate text-[12.5px]">
+							<span className="text-subtle truncate text-[12.5px] max-md:hidden">
 								{sender.email}
 							</span>
 						) : null}
@@ -181,12 +181,17 @@ function MessageCard({
 					title={formatFullDate(message.receivedAt)}
 					className="text-subtle shrink-0 pt-0.5 text-[12px]"
 				>
-					{open
-						? formatFullDate(message.receivedAt)
-						: formatListDate(message.receivedAt)}
+					<span className="max-md:hidden">
+						{open
+							? formatFullDate(message.receivedAt)
+							: formatListDate(message.receivedAt)}
+					</span>
+					<span className="md:hidden">
+						{formatListDate(message.receivedAt)}
+					</span>
 				</time>
 				{open ? (
-					<div className="-my-1 flex shrink-0 items-center">
+					<div className="-my-1 flex shrink-0 items-center max-md:hidden">
 						<Tip label="Reply" keys="R">
 							<Button
 								variant="ghost"
@@ -212,7 +217,7 @@ function MessageCard({
 			</header>
 
 			{open ? (
-				<div className="flex flex-col gap-4 px-6 pb-6 md:pl-[68px]">
+				<div className="flex flex-col gap-4 px-6 pb-6 max-md:px-4 md:pl-[68px]">
 					{blocked ? (
 						<div className="border-border bg-hover text-muted-foreground flex items-center gap-2.5 rounded-md border px-3 py-2 text-[12.5px]">
 							<ImageOff className="size-3.5 shrink-0" />
@@ -333,7 +338,7 @@ export function ThreadView({
 
 	return (
 		<div className="flex h-full min-w-0 flex-col">
-			<div className="border-border flex h-11 shrink-0 items-center gap-0.5 border-b px-3">
+			<div className="border-border flex h-11 shrink-0 items-center gap-0.5 border-b px-3 max-md:h-13 max-md:gap-1 max-md:px-2">
 				<Tip label="Back to list" keys="Esc">
 					<Button
 						variant="ghost"
@@ -428,7 +433,7 @@ export function ThreadView({
 			) : (
 				<div className="min-h-0 flex-1 overflow-y-auto">
 					<div className="mx-auto max-w-[860px]">
-						<h1 className="px-6 pt-6 pb-2 text-[19px] leading-snug font-semibold tracking-tight">
+						<h1 className="px-6 pt-6 pb-2 text-[19px] leading-snug font-semibold tracking-tight max-md:px-4 max-md:pt-5">
 							{last?.subject || "(no subject)"}
 						</h1>
 						{messages.map((message, index) => (
@@ -441,7 +446,7 @@ export function ThreadView({
 							/>
 						))}
 						{last ? (
-							<div className="flex gap-2 px-6 py-6 md:pl-[68px]">
+							<div className="flex flex-wrap gap-2 px-6 py-6 max-md:px-4 md:pl-[68px]">
 								<Button onClick={() => reply(last, "reply")}>
 									<Reply />
 									Reply

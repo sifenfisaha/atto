@@ -65,7 +65,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
 						toast.error("Could not copy to the clipboard");
 					}
 				}}
-				className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-6 shrink-0 place-items-center rounded"
+				className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-6 shrink-0 place-items-center rounded max-md:size-9"
 			>
 				{copied ? (
 					<Check className="text-success size-3.5" />
@@ -137,7 +137,7 @@ function RecordTable({
 }) {
 	return (
 		<div>
-			<div className="mb-2 flex items-baseline gap-2">
+			<div className="mb-2 flex items-baseline gap-x-2 max-md:flex-col">
 				<h3 className="text-[13px] font-medium">{title}</h3>
 				<span className="text-subtle text-[12.5px]">{hint}</span>
 			</div>
@@ -204,11 +204,11 @@ function DomainCard({ domain }: { domain: DomainData }) {
 
 	return (
 		<section className="border-border flex flex-col gap-6 rounded-xl border p-5 md:p-6">
-			<header className="flex items-center gap-3">
+			<header className="flex flex-wrap items-center gap-3">
 				<div className="border-border bg-hover text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border">
 					<Globe className="size-4" />
 				</div>
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-48px)]">
 					<div className="flex flex-wrap items-center gap-2">
 						<h2 className="truncate text-[15px] font-semibold tracking-tight">
 							{domain.name}
@@ -236,7 +236,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 				<Menu>
 					<MenuTrigger
 						aria-label={`Actions for ${domain.name}`}
-						className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground data-popup-open:bg-hover grid size-8 place-items-center rounded-md"
+						className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground data-popup-open:bg-hover grid size-8 place-items-center rounded-md max-md:size-10"
 					>
 						<MoreHorizontal className="size-4" />
 					</MenuTrigger>
@@ -270,7 +270,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 						type="button"
 						onClick={() => setShowOptional(!showOptional)}
 						aria-expanded={showOptional}
-						className="focus-ring text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded text-[13px]"
+						className="focus-ring text-muted-foreground hover:text-foreground flex items-center gap-1.5 rounded text-[13px] max-md:h-10 max-md:text-[14px]"
 					>
 						<ChevronDown
 							className={cn(
@@ -311,7 +311,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 							address: event.target.value || null,
 						})
 					}
-					className="focus-ring border-input h-8 cursor-pointer rounded-md border bg-transparent px-2 text-[13px] disabled:opacity-50"
+					className="focus-ring border-input h-8 cursor-pointer rounded-md border bg-transparent px-2 text-[13px] disabled:opacity-50 max-md:h-10 max-sm:text-[16px]"
 				>
 					<option value="" className="bg-popover text-popover-foreground">
 						Off
@@ -364,11 +364,11 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 
 	return (
 		<section className="border-border flex flex-col gap-5 rounded-xl border p-5 md:p-6">
-			<header className="flex items-center gap-3">
+			<header className="flex flex-wrap items-center gap-3">
 				<div className="border-border bg-hover text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border">
 					<Globe className="size-4" />
 				</div>
-				<div className="min-w-0 flex-1">
+				<div className="min-w-0 flex-1 max-sm:basis-[calc(100%-48px)]">
 					<div className="flex flex-wrap items-center gap-2">
 						<h2 className="truncate text-[15px] font-semibold tracking-tight">
 							{domain.name}

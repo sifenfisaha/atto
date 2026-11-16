@@ -493,6 +493,12 @@ function Addresses() {
 									<div className="text-muted-foreground truncate text-[12.5px]">
 										{address.displayName}
 									</div>
+									{address.aliases.length ? (
+										<div className="text-subtle truncate text-[12px] md:hidden">
+											Also{" "}
+											{address.aliases.map((alias) => alias.email).join(", ")}
+										</div>
+									) : null}
 								</div>
 							</div>
 							<div className="flex min-w-0 flex-wrap gap-1 max-md:hidden">
@@ -529,7 +535,7 @@ function Addresses() {
 							<Menu>
 								<MenuTrigger
 									aria-label={`Actions for ${address.email}`}
-									className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground data-popup-open:bg-hover grid size-7 place-items-center rounded-md"
+									className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground data-popup-open:bg-hover grid size-7 place-items-center rounded-md max-md:size-10"
 								>
 									<MoreHorizontal className="size-4" />
 								</MenuTrigger>

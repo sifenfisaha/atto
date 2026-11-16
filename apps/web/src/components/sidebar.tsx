@@ -68,7 +68,7 @@ function NavItem({
 			onClick={onNavigate}
 			aria-current={active ? "page" : undefined}
 			className={cn(
-				"focus-ring group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors duration-100",
+				"focus-ring group flex h-7 items-center gap-2.5 rounded-md px-2 text-[13px] transition-colors duration-100 max-md:h-10 max-md:gap-3 max-md:px-2.5 max-md:text-[14.5px]",
 				active
 					? "bg-active text-foreground font-medium"
 					: "text-muted-foreground hover:bg-hover hover:text-foreground",
@@ -188,7 +188,7 @@ export function Sidebar({ className }: { className?: string }) {
 		>
 			<div className="flex items-center gap-1">
 				<Menu>
-					<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left">
+					<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 text-left max-md:h-10">
 						<Avatar
 							name={mailbox?.displayName ?? user.name}
 							seed={mailbox?.email ?? user.email}
@@ -233,7 +233,10 @@ export function Sidebar({ className }: { className?: string }) {
 						size="icon"
 						aria-label="Compose"
 						disabled={!mailbox}
-						onClick={() => compose()}
+						onClick={() => {
+							close();
+							compose();
+						}}
 					>
 						<SquarePen />
 					</Button>
@@ -242,12 +245,15 @@ export function Sidebar({ className }: { className?: string }) {
 
 			<button
 				type="button"
-				onClick={openCommand}
-				className="focus-ring border-border text-subtle hover:bg-hover hover:text-muted-foreground flex h-7 items-center gap-2.5 rounded-md border px-2 text-[13px] transition-colors"
+				onClick={() => {
+					close();
+					openCommand();
+				}}
+				className="focus-ring border-border text-subtle hover:bg-hover hover:text-muted-foreground flex h-7 items-center gap-2.5 rounded-md border px-2 text-[13px] transition-colors max-md:h-10"
 			>
 				<Search className="size-[15px]" />
 				<span className="flex-1 text-left">Search</span>
-				<Kbd>{mod} K</Kbd>
+				<Kbd className="max-md:hidden">{mod} K</Kbd>
 			</button>
 
 			<nav className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
@@ -276,7 +282,7 @@ export function Sidebar({ className }: { className?: string }) {
 								aria-label="New folder"
 								disabled={!mailbox}
 								onClick={() => setNewFolder(true)}
-								className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-5 place-items-center rounded disabled:opacity-50"
+								className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-5 place-items-center rounded disabled:opacity-50 max-md:size-9"
 							>
 								<Plus className="size-3.5" />
 							</button>
@@ -326,7 +332,7 @@ export function Sidebar({ className }: { className?: string }) {
 			</nav>
 
 			<Menu>
-				<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-10 items-center gap-2 rounded-md px-1.5 text-left">
+				<MenuTrigger className="focus-ring hover:bg-hover data-popup-open:bg-hover flex h-10 items-center gap-2 rounded-md px-1.5 text-left max-md:h-12">
 					<Avatar name={user.name} seed={user.email} size={22} />
 					<span className="min-w-0 flex-1">
 						<span className="block truncate text-[12.5px] leading-tight">

@@ -18,9 +18,9 @@ const buttonVariants = {
 } as const;
 
 const buttonSizes = {
-	sm: "h-7 gap-1.5 px-2 text-[12px]",
-	md: "h-8 gap-2 px-3 text-[13px]",
-	icon: "size-7",
+	sm: "h-7 gap-1.5 px-2 text-[12px] max-md:h-9 max-md:px-3 max-md:text-[13px]",
+	md: "h-8 gap-2 px-3 text-[13px] max-md:h-10 max-md:px-3.5 max-md:text-[14px]",
+	icon: "size-7 max-md:size-10 max-md:[&_svg]:size-[18px]",
 } as const;
 
 type ButtonProps = React.ComponentProps<"button"> & {
@@ -63,7 +63,7 @@ export function Input({ className, ...props }: React.ComponentProps<"input">) {
 	return (
 		<input
 			className={cn(
-				"border-input text-foreground placeholder:text-subtle focus:border-ring h-8 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[13px] transition-colors outline-none disabled:opacity-50 max-sm:text-[16px]",
+				"border-input text-foreground placeholder:text-subtle focus:border-ring h-8 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[13px] transition-colors outline-none disabled:opacity-50 max-md:h-10 max-md:px-3 max-sm:text-[16px]",
 				className,
 			)}
 			{...props}
@@ -240,7 +240,7 @@ export function Modal({
 						{hideClose ? null : (
 							<Dialog.Close
 								aria-label="Close"
-								className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md"
+								className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md max-md:size-10"
 							>
 								<X className="size-4" />
 							</Dialog.Close>
@@ -332,7 +332,7 @@ export function MenuItem({
 			onClick={onClick}
 			disabled={disabled}
 			className={cn(
-				"data-highlighted:bg-hover [&_svg]:text-muted-foreground flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
+				"data-highlighted:bg-hover [&_svg]:text-muted-foreground flex h-8 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13px] outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 max-md:h-11 max-md:px-3 max-md:text-[14px] [&_svg]:size-3.5 [&_svg]:shrink-0",
 				danger && "text-destructive [&_svg]:text-destructive",
 			)}
 		>
