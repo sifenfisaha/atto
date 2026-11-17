@@ -145,6 +145,27 @@ function SignUp() {
 				>
 					Create account
 				</Button>
+				<p className="text-subtle text-center text-[12px]">
+					By creating an account you agree to the{" "}
+					<a
+						href={`${SITE_URL}/terms`}
+						target="_blank"
+						rel="noreferrer"
+						className="hover:text-foreground underline underline-offset-2"
+					>
+						terms of service
+					</a>{" "}
+					and the{" "}
+					<a
+						href={`${SITE_URL}/privacy`}
+						target="_blank"
+						rel="noreferrer"
+						className="hover:text-foreground underline underline-offset-2"
+					>
+						privacy policy
+					</a>
+					.
+				</p>
 			</form>
 		</AuthShell>
 	);
