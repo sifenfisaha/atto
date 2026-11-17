@@ -104,7 +104,6 @@ commands, and what is still open.
 - Email verification for accounts (invites are tied to an email address instead).
 - Server-side sending limits. Limits are enforced by the app, which is the only way to send
   today; they must move to the mail server before mail apps can connect directly.
-- Terms of service and a privacy policy, which a public launch needs.
 - Rich-text composing (messages are sent as plain text), signatures, contact autocomplete.
 - Filters and rules, snooze, scheduled send, vacation replies.
 - Connection details and app passwords for phone and desktop mail apps.

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { APP_URL } from "@/config";
@@ -162,7 +163,14 @@ export function AccessForm() {
 				Request access
 			</button>
 			<p className="text-subtle text-center text-[12px]">
-				We only use this to send your invite.
+				We only use this to send your invite. See the{" "}
+				<Link
+					href="/privacy"
+					className="hover:text-foreground underline underline-offset-2"
+				>
+					privacy policy
+				</Link>
+				.
 			</p>
 		</form>
 	);

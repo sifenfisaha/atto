@@ -7,6 +7,7 @@ import { HeroStage } from "@/components/landing/hero-stage";
 import { InteractiveGrid } from "@/components/landing/interactive-grid";
 import { Reveal } from "@/components/landing/reveal";
 import { ThemeToggle } from "@/components/landing/theme-toggle";
+import { SiteFooter } from "@/components/site-footer";
 
 import { APP_URL } from "@/config";
 
@@ -398,21 +399,7 @@ export default function LandingPage() {
 				</section>
 			</main>
 
-			<footer>
-				<div className="text-muted-foreground mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-6 gap-y-2 px-5 py-10 text-[13.5px] max-sm:flex-col max-sm:items-start md:px-8">
-					<Wordmark className="text-foreground" />
-					<span>Email hosting for your own domain.</span>
-					<span className="flex items-center gap-6 sm:ml-auto">
-						<a
-							href={`${APP_URL}/login`}
-							className="hover:text-foreground -my-2 py-2 transition-colors"
-						>
-							Log in
-						</a>
-						<span>© {new Date().getFullYear()}</span>
-					</span>
-				</div>
-			</footer>
+			<SiteFooter />
 		</div>
 	);
 }
