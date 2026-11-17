@@ -212,9 +212,12 @@ full restore onto a fresh server has not been rehearsed.
 
 ## Outgoing mail relay
 
-Hetzner blocks outbound port 25 on this server, so mail to other providers cannot be delivered
-directly. Until that is lifted, external mail can go through a relay (SMTP2GO) on port 587.
-Mail between local addresses never uses the relay.
+Outbound port 25 is open on this server as of 2026-11-17 (Hetzner blocks it by default and
+lifted the block on request), so mail to other providers is delivered directly and the relay
+should be off: check with `bun run mail:relay status`.
+
+The relay stays available as a fallback, for example if the IP lands on a blocklist. It sends
+external mail through SMTP2GO on port 587. Mail between local addresses never uses it.
 
 1. In the relay provider's dashboard, add `seefun.dev` as a verified sender domain and publish
    the DNS records it gives you (in Cloudflare, DNS only).
@@ -232,7 +235,7 @@ Mail between local addresses never uses the relay.
    ```bash
    bun run mail:relay on        # external mail goes through the relay
    bun run mail:relay status
-   bun run mail:relay off       # back to direct delivery, once port 25 is open
+   bun run mail:relay off       # back to direct delivery (the normal state)
    ```
 
 The switch was tested against the development mail server with placeholder credentials. Actual
@@ -240,8 +243,10 @@ delivery through SMTP2GO has not been tested.
 
 ## Open items
 
-- **Outgoing mail to other providers** needs either the relay below or Hetzner unblocking
-  outbound port 25. Receiving, and mail between your own addresses, are not affected.
+- **Mail to Gmail lands in spam.** A test on 2026-11-17 to a Google Workspace address was
+  delivered directly with SPF, DKIM and DMARC all passing, but was filed as spam: the IP and
+  domain have no sending history yet. The IP was also listed on Barracuda's blocklist
+  (`b.barracudacentral.org`) that day. Outlook has not been tested.
 - **Backups only leave the server when you run `bun run backup:pull`.** An automatic off-site
   copy (for example to Cloudflare R2 or a Hetzner Storage Box, both of which restic supports)
   is not set up.
