@@ -13,7 +13,7 @@ import { and, asc, count, eq, like } from "drizzle-orm";
 import { z } from "zod";
 
 import type { Context } from "../context";
-import { checkRecords, hasTxtRecord } from "../dns";
+import { checkRecords, hasTxtRecord, hostIn, zoneOf } from "../dns";
 import { workspaceProcedure } from "../index";
 import { assertActive } from "../limits";
 import { adminClient } from "../mail";
@@ -98,16 +98,21 @@ export const domainsRouter = {
 		return Promise.all(
 			rows.map(async (row) => {
 				const server = live.find((d) => d.id === row.serverId);
+				// Record names are shown relative to the DNS zone, which for a
+				// subdomain is its parent: that is what a DNS provider expects.
+				const zone = await zoneOf(row.name);
+				const verifyName = `${VERIFY_LABEL}.${row.name}`;
 				return {
 					id: row.id,
 					name: row.name,
+					zone,
 					createdAt: row.createdAt,
 					/** Active on the mail server. Until then only the ownership record matters. */
 					active: Boolean(server),
 					verification: {
 						type: "TXT" as const,
-						host: VERIFY_LABEL,
-						name: `${VERIFY_LABEL}.${row.name}`,
+						host: hostIn(verifyName, zone),
+						name: verifyName,
 						value: verifyValue(row.verifyToken),
 					},
 					catchAllAddress: server?.catchAllAddress ?? null,
@@ -118,7 +123,9 @@ export const domainsRouter = {
 						row.name,
 					),
 					records: server
-						? customerRecords(server.mailHost, row.name, server.records)
+						? customerRecords(server.mailHost, row.name, server.records).map(
+								(record) => ({ ...record, host: hostIn(record.name, zone) }),
+							)
 						: [],
 				};
 			}),
