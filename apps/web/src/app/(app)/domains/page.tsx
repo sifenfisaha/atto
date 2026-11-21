@@ -91,7 +91,7 @@ function RecordRow({
 		<div className="border-border grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)_56px_100px] items-center gap-3 border-b px-4 py-2.5 last:border-b-0 max-md:grid-cols-[52px_minmax(0,1fr)_100px]">
 			<span className="font-mono text-[12px] font-medium">{record.type}</span>
 			<div className="flex min-w-0 items-center gap-1">
-				<span className="truncate font-mono text-[12px]" title={record.host}>
+				<span className="truncate font-mono text-[12px]" title={record.name}>
 					{record.host}
 				</span>
 				<CopyButton value={record.host} label="name" />
@@ -347,7 +347,7 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 					toast.success(`${domain.name} is verified`);
 				} else {
 					toast.error(
-						"The record is not visible yet. DNS changes can take a few minutes; try again shortly.",
+						`No matching TXT record at ${domain.verification.name} yet. DNS changes can take a few minutes; try again shortly.`,
 					);
 				}
 			},
@@ -410,7 +410,10 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 						{record.type}
 					</span>
 					<div className="flex min-w-0 items-center gap-1">
-						<span className="truncate font-mono text-[12px]">
+						<span
+							className="truncate font-mono text-[12px]"
+							title={record.name}
+						>
 							{record.host}
 						</span>
 						<CopyButton value={record.host} label="name" />
@@ -427,6 +430,12 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 				</div>
 			</div>
 			<p className="text-subtle text-[12.5px]">
+				{domain.zone === domain.name ? null : (
+					<>
+						The name is relative to {domain.zone}, so the full record is{" "}
+						<span className="font-mono text-[12px]">{record.name}</span>.{" "}
+					</>
+				)}
 				Once it is verified you will get the records that route mail for{" "}
 				{domain.name} to your inbox.
 			</p>

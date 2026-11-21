@@ -72,6 +72,43 @@ export async function checkRecords(records: DnsRecord[]): Promise<DnsStatus[]> {
 	return Promise.all(records.map((record) => lookup(resolver, record)));
 }
 
+const ZONE_TTL = 10 * 60_000;
+const zones = new Map<string, { zone: string; at: number }>();
+
+/**
+ * The DNS zone a domain lives in. For `dev.example.com` that is usually
+ * `example.com`, and DNS providers take record names relative to the zone,
+ * not to the domain being set up. Falls back to the domain itself.
+ */
+export async function zoneOf(domainName: string): Promise<string> {
+	const cached = zones.get(domainName);
+	if (cached && Date.now() - cached.at < ZONE_TTL) return cached.zone;
+	const resolver = new Resolver({ timeout: 3000, tries: 1 });
+	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+	const labels = domainName.split(".");
+	// The zone apex is the closest name with its own SOA record. Stop before
+	// the top-level domain.
+	for (let i = 0; i < labels.length - 1; i++) {
+		const candidate = labels.slice(i).join(".");
+		try {
+			await resolver.resolveSoa(candidate);
+			zones.set(domainName, { zone: candidate, at: Date.now() });
+			return candidate;
+		} catch {
+			// Not an apex (or a CNAME, or it does not exist): try the parent.
+		}
+	}
+	return domainName;
+}
+
+/** A record name as a DNS provider expects it: relative to the zone, "@" for the apex. */
+export const hostIn = (name: string, zone: string) =>
+	name === zone
+		? "@"
+		: name.endsWith(`.${zone}`)
+			? name.slice(0, -zone.length - 1)
+			: name;
+
 /** Whether a TXT record with exactly this value is published at the name. */
 export async function hasTxtRecord(
 	name: string,
