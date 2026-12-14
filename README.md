@@ -7,8 +7,9 @@ inbox, plus pages to create addresses and set up a domain's DNS.
 ## How it fits together
 
 ```
-Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP ── Stalwart
-                     │
+Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP ── Stalwart ── Amazon SES
+                     │                    │
+                     │                    └─ SES API: one identity per domain
                      └─ SQLite (packages/db): owner login, list of addresses
 ```
 
@@ -23,8 +24,13 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
 - **Sending limits.** Each address and workspace can write to a limited number of people per
   day, lower for a workspace's first week. The operator can suspend a workspace, which stops it
   sending or adding anything while leaving its mail readable.
+- **Sending.** Stalwart delivers mail between domains on the service itself and passes mail for
+  other providers to Amazon SES. SES only accepts mail from a domain it has verified, so the app
+  registers each domain with SES, shows SES's DKIM records on the Domains page, and refuses mail
+  to other providers from a domain until SES has verified it.
 - **Service email.** Invites and password resets are sent from `no-reply@<operator's domain>`
-  through the service's own mail server. The account is created on first use.
+  through the service's own mail server, and from there through Amazon SES. The account is
+  created on first use.
 - **Profile pictures.** The account and each address can have a picture. It is cropped and
   resized in the browser, checked on the server, and stored in a Cloudflare R2 bucket.
 - **Domain ownership.** A domain only becomes active on the mail server after its owner

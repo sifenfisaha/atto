@@ -1,6 +1,8 @@
 import type { Session } from "@mail/auth";
 import type { Database } from "@mail/db";
 
+import { createSesConfig, type SesConfig, type SesEnv } from "./ses";
+
 export type MailConfig = {
 	/** Base URL of the Stalwart HTTP listener. */
 	url: string;
@@ -10,6 +12,8 @@ export type MailConfig = {
 	secretKey: string;
 	/** Public URL of the web app, for links in emails the service sends. */
 	appUrl: string;
+	/** Amazon SES, which sends mail to other providers. Null when not configured. */
+	ses: SesConfig | null;
 };
 
 export type Context = {
@@ -21,7 +25,7 @@ export type Context = {
 };
 
 /** The environment values the mail configuration is built from. */
-export type MailEnv = {
+export type MailEnv = SesEnv & {
 	STALWART_URL: string;
 	STALWART_ADMIN_USER: string;
 	STALWART_ADMIN_PASSWORD: string;
@@ -44,5 +48,6 @@ export function createMailConfig(env: MailEnv): MailConfig {
 		adminPassword: env.STALWART_ADMIN_PASSWORD,
 		secretKey: env.BETTER_AUTH_SECRET,
 		appUrl: env.BETTER_AUTH_URL.replace(/\/+$/, ""),
+		ses: createSesConfig(env),
 	};
 }

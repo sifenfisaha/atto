@@ -18,6 +18,7 @@ import { workspaceProcedure } from "../index";
 import { assertActive } from "../limits";
 import { adminClient } from "../mail";
 import { planFor, VERIFY_LABEL, verifyValue } from "../plans";
+import { type SendingDomain, type SesConfig, sendingDomain } from "../ses";
 
 const inside = (name: string, domainName: string) =>
 	name === domainName || name.endsWith(`.${domainName}`);
@@ -54,6 +55,29 @@ function customerRecords(
 		...own,
 	];
 }
+
+/**
+ * Amazon SES's view of an active domain for the Domains page. A failed lookup
+ * counts as pending with no records, so one SES error does not break the page.
+ */
+async function sendingOrPending(
+	ses: SesConfig | null,
+	domainName: string,
+): Promise<SendingDomain | null> {
+	if (!ses) return null;
+	try {
+		return await sendingDomain(ses, domainName);
+	} catch (error) {
+		console.error(`Amazon SES lookup for ${domainName} failed`, error);
+		return { ready: false, records: [] };
+	}
+}
+
+/** Whether mail from the domain can reach other providers. Null without SES. */
+const sendingState = (
+	sending: SendingDomain | null,
+): "ready" | "pending" | null =>
+	sending ? (sending.ready ? "ready" : "pending") : null;
 
 async function findDomain(db: Context["db"], workspaceId: string, id: string) {
 	const [row] = await db
@@ -98,6 +122,9 @@ export const domainsRouter = {
 		return Promise.all(
 			rows.map(async (row) => {
 				const server = live.find((d) => d.id === row.serverId);
+				const sending = server
+					? await sendingOrPending(context.mail.ses, row.name)
+					: null;
 				// Record names are shown relative to the DNS zone, which for a
 				// subdomain is its parent: that is what a DNS provider expects.
 				const zone = await zoneOf(row.name);
@@ -122,10 +149,17 @@ export const domainsRouter = {
 						context.workspace.id,
 						row.name,
 					),
+					sending: sendingState(sending),
+					// The page pairs these with `check`'s statuses by position: the
+					// mail server's records first, then SES's.
 					records: server
-						? customerRecords(server.mailHost, row.name, server.records).map(
-								(record) => ({ ...record, host: hostIn(record.name, zone) }),
-							)
+						? [
+								...customerRecords(server.mailHost, row.name, server.records),
+								...(sending?.records ?? []),
+							].map((record) => ({
+								...record,
+								host: hostIn(record.name, zone),
+							}))
 						: [],
 				};
 			}),
@@ -209,6 +243,13 @@ export const domainsRouter = {
 				.update(domain)
 				.set({ serverId, verifiedAt: new Date() })
 				.where(eq(domain.id, row.id));
+			// Register it with SES now so its DNS check starts early. The Domains
+			// page retries when it lists the domain.
+			if (context.mail.ses) {
+				await sendingDomain(context.mail.ses, row.name).catch((error) =>
+					console.error(`Amazon SES setup for ${row.name} failed`, error),
+				);
+			}
 			return { active: true };
 		}),
 
@@ -226,11 +267,15 @@ export const domainsRouter = {
 				throw new ORPCError("NOT_FOUND", {
 					message: "Domain is not active yet",
 				});
-			const records = customerRecords(
-				server.mailHost,
-				row.name,
-				server.records,
-			);
+			// Unlike `list`, an SES error fails the check: without SES's records
+			// it cannot say the domain is verified.
+			const sending = context.mail.ses
+				? await sendingDomain(context.mail.ses, row.name)
+				: null;
+			const records = [
+				...customerRecords(server.mailHost, row.name, server.records),
+				...(sending?.records ?? []),
+			];
 			const statuses = await checkRecords(records);
 			const required = records
 				.map((r, i) => (r.required ? statuses[i] : null))
@@ -240,6 +285,7 @@ export const domainsRouter = {
 				verified:
 					required.length > 0 &&
 					required.every((status) => status === "verified"),
+				sending: sendingState(sending),
 				checkedAt: new Date().toISOString(),
 			};
 		}),
