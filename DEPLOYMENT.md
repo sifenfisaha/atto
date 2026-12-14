@@ -300,12 +300,20 @@ ready, it lists the records that domain is missing and does not switch. `--force
 anyway. The app still refuses mail to other providers from a domain that is not ready, but it
 does not check invites and password resets: if `seefun.dev` is not ready, those bounce.
 
-`bun run mail:relay off` goes back to delivering directly on port 25, which Hetzner unblocked for
-this server on 2026-11-17. Use it only as a fallback: the server's IP has no sending history.
+The switch also changes DKIM signing. Stalwart signs each message twice (Ed25519 and RSA) when it
+is submitted, and SES refuses a message with more than one `DKIM-Signature` header
+(`554 Duplicate header 'DKIM-Signature'`). While the relay is on, Stalwart does not sign and SES
+signs with the sender's domain through the DKIM records above. Stalwart reads both changes only
+after a settings reload, which the switch triggers. `mail:relay status` shows which one signs.
 
-The switch was tested against the development mail server with placeholder credentials. The
-app's SES lookup was run against the real account for `seefun.dev` on 2026-12-14. Delivery
-through SES has not been tested.
+`bun run mail:relay off` goes back to delivering directly on port 25, which Hetzner unblocked for
+this server on 2026-11-17, and turns Stalwart's own signing back on. Use it only as a fallback: the
+server's IP has no sending history.
+
+Tested on 2026-12-14 against the development mail server with the real `atto-smtp` login: mail
+relayed to SES's mailbox simulator was accepted, after the double DKIM signature had first been
+rejected as above. Production's settings were read before switching and match the defaults that
+`off` restores.
 
 ### SES settings and limits
 

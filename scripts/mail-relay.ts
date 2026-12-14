@@ -181,6 +181,48 @@ function printReadiness(domains: Readiness[]) {
 
 const SES_MISSING = `Amazon SES is not configured: ${serverEnvFile} needs AWS_SES_REGION, AWS_SES_ACCESS_KEY_ID and AWS_SES_SECRET_ACCESS_KEY.`;
 
+/**
+ * Stalwart DKIM-signs mail when it is submitted, before it picks a route, and
+ * signs each message twice (Ed25519 and RSA). SES refuses a message with more
+ * than one DKIM-Signature header ("554 Duplicate header"), and signs with the
+ * sender's domain itself. So while SES carries the mail, Stalwart does not
+ * sign; delivering directly, it signs as it does by default.
+ */
+const SIGNING = {
+	relay: {
+		mail: { match: {}, else: "false" },
+		reports: { match: {}, else: "false" },
+	},
+	direct: {
+		mail: {
+			match: {
+				"0": {
+					if: "is_local_domain(sender_domain) && !is_empty(authenticated_as)",
+					// biome-ignore lint/suspicious/noThenProperty: "then" is a field of the mail server's rule format
+					then: "sender_domain",
+				},
+			},
+			else: "false",
+		},
+		reports: { match: {}, else: "system('report_domain')" },
+	},
+};
+
+/** Sets DKIM signing and applies the changed settings, which Stalwart only reads on reload. */
+async function applySigning(mode: keyof typeof SIGNING) {
+	await jmap([
+		[
+			"x:MtaStageData/set",
+			{ update: { singleton: { dkimSignDomain: SIGNING[mode].mail } } },
+		],
+		[
+			"x:DkimReportSettings/set",
+			{ update: { singleton: { dkimSignDomain: SIGNING[mode].reports } } },
+		],
+		["x:Action/set", { create: { reload: { "@type": "ReloadSettings" } } }],
+	]);
+}
+
 const LOCAL_FIRST = {
 	// biome-ignore lint/suspicious/noThenProperty: "then" is a field of the mail server's rule format
 	"0": { if: "is_local_domain(rcpt_domain)", then: "'local'" },
@@ -208,6 +250,18 @@ try {
 				`A relay is configured (${existing.host}:${existing.port}) but not in use.`,
 			);
 		}
+		const [data] = await jmap([
+			[
+				"x:MtaStageData/get",
+				{ ids: ["singleton"], properties: ["dkimSignDomain"] },
+			],
+		]);
+		const signing = data?.list?.[0]?.dkimSignDomain;
+		console.log(
+			JSON.stringify(signing) === JSON.stringify(SIGNING.relay.mail)
+				? "The mail server does not DKIM-sign (SES signs)."
+				: "The mail server DKIM-signs outgoing mail.",
+		);
 		const domains = await sesReadiness();
 		if (domains) {
 			console.log("Amazon SES:");
@@ -254,7 +308,11 @@ try {
 			};
 			await jmap([
 				existing
-					? ["x:MtaRoute/set", { update: { [existing.id]: route } }]
+					? (() => {
+							// The name and type of an existing route are read-only.
+							const { name: _, "@type": __, ...changes } = route;
+							return ["x:MtaRoute/set", { update: { [existing.id]: changes } }];
+						})()
 					: ["x:MtaRoute/set", { create: { relay: route } }],
 			]);
 			await jmap([
@@ -272,6 +330,7 @@ try {
 					},
 				],
 			]);
+			await applySigning("relay");
 			console.log(
 				`Relay on: external mail now goes through ${route.host}:${route.port}.`,
 			);
@@ -300,6 +359,7 @@ try {
 			],
 		]);
 		if (existing) await jmap([["x:MtaRoute/set", { destroy: [existing.id] }]]);
+		await applySigning("direct");
 		console.log("Relay off: external mail is delivered directly (port 25).");
 	}
 } finally {
