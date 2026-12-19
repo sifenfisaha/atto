@@ -324,6 +324,18 @@ relayed to SES's mailbox simulator was accepted, after the double DKIM signature
 rejected as above. Production's settings were read before switching and match the defaults that
 `off` restores.
 
+**Production has sent through SES since 2026-12-19 10:07 UTC.** Checked that day on production:
+`no-reply@seefun.dev` sent to SES's success simulator through the relay and the queue emptied with
+no failure notice, and a message sent through SES back to `no-reply@seefun.dev` arrived with
+`dkim=pass` for both `seefun.dev` and `amazonses.com`, `spf=pass` for `bounce.seefun.dev`, and
+`dmarc=pass`.
+
+Recreating an identity gives it the same DKIM tokens but a new signing key, and SES published the
+matching public key only about 25 minutes later: a message sent 25 minutes after the identity was
+recreated (and 4 minutes after SES reported it verified) failed DKIM, one sent 2 minutes later
+passed. In that window DMARC still passes for a domain whose `bounce` records are published,
+through aligned SPF.
+
 ### SES settings and limits
 
 - The account-level suppression list is on for bounces and complaints. SES does not deliver to
@@ -345,7 +357,7 @@ rejected as above. Production's settings were read before switching and match th
   delivered directly with SPF, DKIM and DMARC all passing, but was filed as spam: the IP and
   domain had no sending history. The IP was also listed on Barracuda's blocklist
   (`b.barracudacentral.org`) that day. Sending through Amazon SES takes mail off this IP.
-  Whether Gmail and Outlook put mail sent through SES in the inbox has not been tested.
+  Whether Gmail and Outlook put mail sent through SES in the inbox has not been tested yet.
 - **Backups only leave the server when you run `bun run backup:pull`.** An automatic off-site
   copy (for example to Cloudflare R2 or a Hetzner Storage Box, both of which restic supports)
   is not set up.
