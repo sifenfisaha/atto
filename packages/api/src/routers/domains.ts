@@ -34,7 +34,7 @@ import {
 } from "../dns";
 import { connectLink } from "../domain-connect";
 import { workspaceProcedure } from "../index";
-import { assertActive } from "../limits";
+import { assertActive, assertRate } from "../limits";
 import { adminClient } from "../mail";
 import { PRODUCT, planFor, VERIFY_LABEL, verifyValue } from "../plans";
 import { detectProviders } from "../providers";
@@ -272,6 +272,14 @@ async function recordsToPublish(
 		context.mail.ses ? await sendingDomain(context.mail.ses, row.name) : null,
 	);
 }
+
+/**
+ * Limits previews and applies with a pasted Cloudflare key, together, per
+ * workspace: each makes several calls to Cloudflare, and a guided setup needs
+ * a handful.
+ */
+const assertCloudflareRate = (workspaceId: string) =>
+	assertRate(`cloudflare:${workspaceId}`, 20, 10 * 60_000);
 
 /** A Cloudflare API token as Cloudflare issues it. */
 const cloudflareKey = z
@@ -554,7 +562,9 @@ export const domainsRouter = {
 		.input(z.object({ id: z.string(), key: cloudflareKey }))
 		.handler(async ({ context, input }): Promise<CloudflarePreview> => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
+			assertCloudflareRate(context.workspace.id);
 			return previewCloudflare(
+				context.mail.cloudflareApi,
 				input.key,
 				row.name,
 				await recordsToPublish(context, row),
@@ -567,7 +577,9 @@ export const domainsRouter = {
 		.handler(async ({ context, input }): Promise<CloudflareApplied> => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
 			assertActive(context.workspace);
+			assertCloudflareRate(context.workspace.id);
 			return applyCloudflare(
+				context.mail.cloudflareApi,
 				input.key,
 				row.name,
 				await recordsToPublish(context, row),
