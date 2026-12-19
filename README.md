@@ -21,7 +21,9 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
 - **Open sign-up.** Anyone can create an account. A 6-digit code emailed to the address
   confirms it, and the account works once the code is entered. The first account sets the
   service up and becomes its operator. The operator can still send invite links; they only
-  fill in the email.
+  fill in the email. A new sign-up replaces an unconfirmed account with the same email, and a
+  code only confirms an account together with its password, so whoever signed up last can't
+  take over an account through a code the real owner types in.
 - **Guided setup.** A new workspace goes through setup once: domain, ownership record,
   addresses, DNS records (with help for the customer's DNS host, which the app detects from
   the domain's nameservers), and a test email both ways.
