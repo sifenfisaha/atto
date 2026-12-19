@@ -7,15 +7,42 @@ import { authClient } from "@/lib/auth-client";
 
 import { FormHeading } from "./auth-shell";
 import { CODE_LENGTH, CodeInput } from "./code-input";
-import { BigButton, FormError } from "./form";
+import { BigButton, FormError, PasswordField } from "./form";
 
 const RESEND_SECONDS = 30;
 
-type Failure = { title: string; message: string; needsNewCode: boolean };
+type Failure = {
+	title: string;
+	message: string;
+	needsNewCode: boolean;
+	/** The account was replaced by a newer sign-up: only signing up again helps. */
+	restart?: boolean;
+};
 
 /** What went wrong with a code, in words that say what to do next. */
-function failureFor(error: { code?: string; status?: number }): Failure {
+function failureFor(
+	error: { code?: string; status?: number; message?: string },
+	typedPassword: boolean,
+): Failure {
 	switch (error.code) {
+		case "SIGN_UP_REPLACED":
+			// With a password typed here, a typo looks the same to the server.
+			return typedPassword
+				? {
+						title: "That password doesn't match",
+						message:
+							"Use the password you chose when you signed up. If someone signed up with this email since, sign up again to get a new code.",
+						needsNewCode: false,
+						restart: true,
+					}
+				: {
+						title: "This sign-up was replaced",
+						message:
+							error.message ??
+							"This email was used for a newer sign-up, so this code can't confirm it. Sign up again to get a new code.",
+						needsNewCode: false,
+						restart: true,
+					};
 		case "INVALID_OTP":
 			return {
 				title: "That code doesn't match",
@@ -83,16 +110,29 @@ const WEBMAIL: { match: RegExp; name: string; url: string }[] = [
  */
 export function VerifyEmail({
 	email,
+	password,
 	sendOnOpen,
 	onVerified,
 	onChangeEmail,
+	onRestart,
 }: {
 	email: string;
+	/**
+	 * The password from the sign-up or sign-in form. A code only confirms an
+	 * email together with the account's password; when the step is reached
+	 * without it (after a refresh) it asks for it.
+	 */
+	password: string | null;
 	/** Sign-up has already sent a code; sign-in has not. */
 	sendOnOpen: boolean;
 	onVerified: () => void | Promise<void>;
 	onChangeEmail: () => void;
+	/** Back to a fresh sign-up, when a newer one replaced this account. */
+	onRestart: () => void;
 }) {
+	const [typedPassword, setTypedPassword] = useState("");
+	const secret = password ?? typedPassword;
+	const passwordInput = useRef<HTMLInputElement>(null);
 	const [code, setCode] = useState("");
 	const [failure, setFailure] = useState<Failure | null>(null);
 	const [attempt, setAttempt] = useState(0);
@@ -158,12 +198,23 @@ export function VerifyEmail({
 
 	const verify = async (otp: string) => {
 		if (pending) return;
+		if (!secret) {
+			passwordInput.current?.focus();
+			return;
+		}
 		setPending(true);
 		setFailure(null);
-		const result = await authClient.emailOtp.verifyEmail({ email, otp });
+		// The typed client drops keys it doesn't know, and the password must
+		// reach the server, so this goes through $fetch.
+		const result = await authClient.$fetch("/email-otp/verify-email", {
+			method: "POST",
+			body: { email, otp, password: secret },
+		});
 		if (result.error) {
+			const next = failureFor(result.error, password === null);
 			setPending(false);
-			setFailure(failureFor(result.error));
+			setFailure(next);
+			if (next.restart) return;
 			setAttempt((value) => value + 1);
 			setCode("");
 			input.current?.focus();
@@ -193,10 +244,24 @@ export function VerifyEmail({
 				}
 			/>
 			<div className="flex flex-col gap-4">
+				{password === null ? (
+					<PasswordField
+						ref={passwordInput}
+						label="Your password"
+						autoFocus
+						autoComplete="current-password"
+						value={typedPassword}
+						onChange={(event) => {
+							setTypedPassword(event.target.value);
+							setFailure(null);
+						}}
+						hint="The one you chose when you signed up. With the code, it shows this sign-up is yours."
+					/>
+				) : null}
 				<div key={attempt}>
 					<CodeInput
 						ref={input}
-						autoFocus
+						autoFocus={password !== null || attempt > 0}
 						value={code}
 						onChange={(value) => {
 							setCode(value);
@@ -207,11 +272,29 @@ export function VerifyEmail({
 						disabled={pending}
 					/>
 				</div>
-				<FormError title={failure?.title}>{failure?.message ?? null}</FormError>
+				<FormError title={failure?.title}>
+					{failure ? (
+						<>
+							{failure.message}
+							{failure.restart ? (
+								<>
+									{" "}
+									<button
+										type="button"
+										onClick={onRestart}
+										className="focus-ring text-foreground rounded font-medium underline underline-offset-2"
+									>
+										Sign up again
+									</button>
+								</>
+							) : null}
+						</>
+					) : null}
+				</FormError>
 				<BigButton
 					type="submit"
 					loading={pending}
-					disabled={code.length < CODE_LENGTH}
+					disabled={code.length < CODE_LENGTH || !secret || failure?.restart}
 				>
 					{pending ? "Checking" : "Verify email"}
 				</BigButton>

@@ -6,7 +6,12 @@ import { useRef, useState } from "react";
 
 import { AuthShell, SplitShell } from "@/components/auth-shell";
 import { InboxStage, PathStage } from "@/components/auth-stages";
-import { BigButton, FormError, PasswordField, TextField } from "@/components/form";
+import {
+	BigButton,
+	FormError,
+	PasswordField,
+	TextField,
+} from "@/components/form";
 import { VerifyEmail } from "@/components/verify-email";
 import { authClient } from "@/lib/auth-client";
 
@@ -50,6 +55,7 @@ export default function LoginPage() {
 				<div className="rise">
 					<VerifyEmail
 						email={email.trim()}
+						password={password}
 						sendOnOpen
 						onVerified={() => {
 							router.push("/mail/inbox");
@@ -59,6 +65,9 @@ export default function LoginPage() {
 							setUnverified(false);
 							requestAnimationFrame(() => emailInput.current?.select());
 						}}
+						onRestart={() =>
+							router.push(`/signup?email=${encodeURIComponent(email.trim())}`)
+						}
 					/>
 				</div>
 			</SplitShell>

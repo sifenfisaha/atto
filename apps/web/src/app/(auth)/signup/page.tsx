@@ -4,17 +4,24 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { AuthShell, SplitShell } from "@/components/auth-shell";
 import { PathStage } from "@/components/auth-stages";
 import { SITE_URL } from "@/components/brand";
-import { BigButton, FormError, PasswordField, TextField } from "@/components/form";
+import {
+	BigButton,
+	FormError,
+	PasswordField,
+	TextField,
+} from "@/components/form";
 import { VerifyEmail } from "@/components/verify-email";
 import { authClient } from "@/lib/auth-client";
 import { orpc } from "@/utils/orpc";
 
 const MIN_PASSWORD = 10;
+/** The email of a sign-up waiting for its code, for this tab. */
+const PENDING_KEY = "atto-pending-sign-up";
 
 function SignUp() {
 	const router = useRouter();
@@ -37,6 +44,7 @@ function SignUp() {
 	const [error, setError] = useState<React.ReactNode>(null);
 	const [pending, setPending] = useState(false);
 	const emailInput = useRef<HTMLInputElement>(null);
+	const passwordInput = useRef<HTMLInputElement>(null);
 	const email = typedEmail ?? invitedEmail ?? params.get("email") ?? "";
 
 	const submit = async (event: React.FormEvent) => {
@@ -68,7 +76,28 @@ function SignUp() {
 			);
 			return;
 		}
+		sessionStorage.setItem(PENDING_KEY, email.trim());
 		setStage("code");
+	};
+
+	// A refresh on the code step comes back to it. The password is gone from
+	// memory by then, so the code step asks for it.
+	useEffect(() => {
+		const pendingEmail = sessionStorage.getItem(PENDING_KEY);
+		if (!pendingEmail) return;
+		setTypedEmail(pendingEmail);
+		setStage("code");
+	}, []);
+
+	const backToForm = (focus: "email" | "password") => {
+		sessionStorage.removeItem(PENDING_KEY);
+		setStage("account");
+		if (focus === "password") setPassword("");
+		requestAnimationFrame(() =>
+			focus === "email"
+				? emailInput.current?.select()
+				: passwordInput.current?.focus(),
+		);
 	};
 
 	if (stage === "code") {
@@ -77,15 +106,15 @@ function SignUp() {
 				<div className="rise">
 					<VerifyEmail
 						email={email.trim()}
+						password={password || null}
 						sendOnOpen={false}
 						onVerified={() => {
+							sessionStorage.removeItem(PENDING_KEY);
 							router.push("/onboarding");
 							router.refresh();
 						}}
-						onChangeEmail={() => {
-							setStage("account");
-							requestAnimationFrame(() => emailInput.current?.select());
-						}}
+						onChangeEmail={() => backToForm("email")}
+						onRestart={() => backToForm("password")}
 					/>
 				</div>
 			</SplitShell>
@@ -136,6 +165,7 @@ function SignUp() {
 					}
 				/>
 				<PasswordField
+					ref={passwordInput}
 					label="Password"
 					required
 					minLength={MIN_PASSWORD}
