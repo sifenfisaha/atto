@@ -97,15 +97,6 @@ export function recordKind(record: {
 	return record.type;
 }
 
-/** The host label to type at a DNS host: blank or "@" for the zone apex. */
-export function hostFor(host: string, providers: Providers | null) {
-	const apex = host === "@" || host === "";
-	if (!apex) return { text: host, apex: false };
-	return providers?.dns?.apex === ""
-		? { text: "", apex: true }
-		: { text: "@", apex: true };
-}
-
 /** Where a domain's DNS is hosted, in a few words. */
 export function dnsHostLabel(providers: Providers) {
 	if (providers.dns) return `DNS at ${providers.dns.name}`;

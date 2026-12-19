@@ -17,9 +17,11 @@ import { motion } from "motion/react";
 import { useState } from "react";
 
 import {
+	type Apex,
+	hostAs,
 	otherValues,
 	RecordList,
-	type RecordRowData,
+	recordRows,
 } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
@@ -30,28 +32,11 @@ import { Note, StepFrame } from "../frame";
 import {
 	type CheckedRecord,
 	type DomainCheck,
-	hostFor,
-	type Providers,
 	recordProgress,
 	unbroken,
 } from "../model";
 import { useCheck } from "../queries";
 import { ProviderHelp } from "./ownership";
-
-const rowsFor = (
-	records: CheckedRecord[],
-	providers: Providers,
-): RecordRowData[] =>
-	records.map((record) => ({
-		type: record.type,
-		host: hostFor(record.host, providers).text,
-		name: record.name,
-		value: record.value,
-		priority: record.priority,
-		purpose: record.purpose,
-		status: record.status,
-		found: record.found,
-	}));
 
 /**
  * The old records to delete: every value found where one of ours belongs
@@ -157,7 +142,7 @@ export function DnsStep() {
 			{stale.length ? (
 				<StaleRecords
 					records={stale}
-					providers={domain.providers}
+					apex={dns?.apex}
 					dnsHost={dns?.name ?? null}
 					mailHost={mail && !mail.here ? mail.name : null}
 				/>
@@ -182,7 +167,7 @@ export function DnsStep() {
 					{dns?.zoneImport ? "Or add each record by hand" : "Records to add"}
 				</h2>
 				<RecordList
-					records={rowsFor(required, domain.providers)}
+					records={recordRows(required, dns?.apex)}
 					checking={check.isFetching}
 				/>
 			</div>
@@ -211,7 +196,7 @@ export function DnsStep() {
 								problems.
 							</p>
 							<RecordList
-								records={rowsFor(optional, domain.providers)}
+								records={recordRows(optional, dns?.apex)}
 								checking={check.isFetching}
 							/>
 						</div>
@@ -408,12 +393,12 @@ function Num({ n }: { n: number }) {
 /** Records already at the names ours need, which have to go first. */
 function StaleRecords({
 	records,
-	providers,
+	apex,
 	dnsHost,
 	mailHost,
 }: {
 	records: ReturnType<typeof oldRecords>;
-	providers: Providers;
+	apex: Apex | undefined;
 	dnsHost: string | null;
 	mailHost: string | null;
 }) {
@@ -438,7 +423,7 @@ function StaleRecords({
 					>
 						<span className="font-semibold">{old.type}</span>
 						<span className="text-muted-foreground max-w-[16ch] truncate">
-							{hostFor(old.host, providers).text || "(empty)"}
+							{hostAs(old.host, apex) || "(empty)"}
 						</span>
 						<span className="decoration-destructive/70 min-w-0 break-all line-through">
 							{old.value}

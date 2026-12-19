@@ -23,6 +23,24 @@ export type RecordRowData = {
 	found?: string[];
 };
 
+/** How a DNS host writes the zone apex in its name field: "@", or blank. */
+export type Apex = "@" | "";
+
+/** A record's name the way the DNS host wants it typed. */
+export const hostAs = (host: string, apex: Apex = "@") =>
+	host === "@" || host === "" ? apex : host;
+
+/** Records from the server as rows, named the way the DNS host writes them. */
+export function recordRows(
+	records: RecordRowData[],
+	apex?: Apex,
+): RecordRowData[] {
+	return records.map((record) => ({
+		...record,
+		host: hostAs(record.host, apex),
+	}));
+}
+
 /** Compares DNS values the way the check does. */
 const normalize = (value: string) =>
 	value.replace(/\s+/g, " ").trim().replace(/\.$/, "").toLowerCase();
@@ -147,6 +165,9 @@ export function RecordRow({
 	checking?: boolean;
 }) {
 	const found = record.status === "verified";
+	// The address record of a mail host inside the domain asks for "your
+	// server's IP address": a description, with nothing to copy.
+	const placeholder = record.type === "A";
 	return (
 		<li
 			className={cn(
@@ -190,11 +211,22 @@ export function RecordRow({
 				<dt className="text-muted-foreground text-[12px]">
 					{record.type === "MX" ? "Mail server" : "Value"}
 				</dt>
-				<dd className="text-foreground/90 min-w-0 font-mono text-[12.5px] break-all">
+				<dd
+					className={cn(
+						"min-w-0 text-[12.5px] break-all",
+						placeholder
+							? "text-muted-foreground italic"
+							: "text-foreground/90 font-mono",
+					)}
+				>
 					{record.value}
 				</dd>
 				<dd>
-					<CopyValue value={record.value} label={`${record.type} value`} />
+					{placeholder ? (
+						<span className="block size-8" />
+					) : (
+						<CopyValue value={record.value} label={`${record.type} value`} />
+					)}
 				</dd>
 				{record.priority !== null ? (
 					<>

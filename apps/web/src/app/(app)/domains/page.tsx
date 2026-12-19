@@ -3,10 +3,8 @@
 import { cn } from "@mail/ui/lib/utils";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-	Check,
 	ChevronDown,
 	Compass,
-	Copy,
 	Globe,
 	MoreHorizontal,
 	Plus,
@@ -18,6 +16,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useApp } from "@/components/app-context";
+import { RecordList, recordRows } from "@/components/dns-records";
 import { Page } from "@/components/page";
 import {
 	Badge,
@@ -33,109 +32,19 @@ import {
 	ModalBody,
 	ModalFooter,
 	Spinner,
-	Tip,
 } from "@/components/ui";
 import { orpc } from "@/utils/orpc";
 
 type DomainData = Awaited<ReturnType<typeof orpc.domains.list.call>>[number];
-type RecordData = DomainData["records"][number];
-type Status = "verified" | "mismatch" | "missing" | "unknown";
 
-const STATUS: Record<
-	Status,
-	{ label: string; tone: "success" | "warning" | "danger" | "neutral" }
-> = {
-	verified: { label: "Verified", tone: "success" },
-	mismatch: { label: "Wrong value", tone: "danger" },
-	missing: { label: "Not found", tone: "warning" },
-	unknown: { label: "Unchecked", tone: "neutral" },
-};
-
-function CopyButton({ value, label }: { value: string; label: string }) {
-	const [copied, setCopied] = useState(false);
-	return (
-		<Tip label={copied ? "Copied" : `Copy ${label}`} side="top">
-			<button
-				type="button"
-				aria-label={`Copy ${label}`}
-				onClick={async () => {
-					try {
-						await navigator.clipboard.writeText(value);
-						setCopied(true);
-						setTimeout(() => setCopied(false), 1500);
-					} catch {
-						toast.error("Could not copy to the clipboard");
-					}
-				}}
-				className="focus-ring text-subtle hover:bg-hover hover:text-foreground grid size-6 shrink-0 place-items-center rounded max-md:size-9"
-			>
-				{copied ? (
-					<Check className="text-success size-3.5" />
-				) : (
-					<Copy className="size-3.5" />
-				)}
-			</button>
-		</Tip>
-	);
-}
-
-function RecordRow({
-	record,
-	status,
-	checking,
-}: {
-	record: RecordData;
-	status?: Status;
-	checking: boolean;
-}) {
-	const placeholder = record.type === "A";
-	return (
-		<div className="border-border grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)_56px_100px] items-center gap-3 border-b px-4 py-2.5 last:border-b-0 max-md:grid-cols-[52px_minmax(0,1fr)_100px]">
-			<span className="font-mono text-[12px] font-medium">{record.type}</span>
-			<div className="flex min-w-0 items-center gap-1">
-				<span className="truncate font-mono text-[12px]" title={record.name}>
-					{record.host}
-				</span>
-				<CopyButton value={record.host} label="name" />
-			</div>
-			<div className="flex min-w-0 items-center gap-1 max-md:col-span-3 max-md:row-start-2">
-				<span
-					className={cn(
-						"truncate text-[12px]",
-						placeholder ? "text-muted-foreground italic" : "font-mono",
-					)}
-					title={record.value}
-				>
-					{record.value}
-				</span>
-				{placeholder ? null : <CopyButton value={record.value} label="value" />}
-			</div>
-			<span className="text-muted-foreground font-mono text-[12px] max-md:hidden">
-				{record.priority ?? "—"}
-			</span>
-			<span className="justify-self-start">
-				{checking ? (
-					<Spinner className="size-3.5" />
-				) : (
-					<Badge tone={STATUS[status ?? "unknown"].tone} dot>
-						{STATUS[status ?? "unknown"].label}
-					</Badge>
-				)}
-			</span>
-		</div>
-	);
-}
-
-function RecordTable({
+function RecordGroup({
 	title,
 	hint,
-	rows,
-	checking,
+	children,
 }: {
 	title: string;
 	hint: string;
-	rows: { record: RecordData; status?: Status }[];
-	checking: boolean;
+	children: React.ReactNode;
 }) {
 	return (
 		<div>
@@ -143,24 +52,7 @@ function RecordTable({
 				<h3 className="text-[13px] font-medium">{title}</h3>
 				<span className="text-subtle text-[12.5px]">{hint}</span>
 			</div>
-			<div className="border-border overflow-hidden rounded-lg border">
-				<div className="border-border bg-hover text-muted-foreground grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)_56px_100px] gap-3 border-b px-4 py-2 text-[12px] font-medium max-md:hidden">
-					<span>Type</span>
-					<span>Name</span>
-					<span>Value</span>
-					<span>Priority</span>
-					<span>Status</span>
-				</div>
-				{rows.map(({ record, status }, index) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: records have no stable id and never reorder
-					<RecordRow
-						key={`${record.type}-${record.name}-${index}`}
-						record={record}
-						status={status}
-						checking={checking}
-					/>
-				))}
-			</div>
+			{children}
 		</div>
 	);
 }
@@ -194,13 +86,18 @@ function DomainCard({ domain }: { domain: DomainData }) {
 		}),
 	);
 
-	const rows = domain.records.map((record, index) => ({
-		record,
-		status: check.data?.records[index]?.status,
-	}));
+	// Until the check answers, the records are listed without a status.
+	const records = check.data?.records ?? domain.records;
 	const sending = check.data?.sending ?? domain.sending;
-	const required = rows.filter((row) => row.record.required);
-	const optional = rows.filter((row) => !row.record.required);
+	const apex = domain.providers.dns?.apex;
+	const required = recordRows(
+		records.filter((record) => record.required),
+		apex,
+	);
+	const optional = recordRows(
+		records.filter((record) => !record.required),
+		apex,
+	);
 	const local = addresses.filter((address) =>
 		address.email.endsWith(`@${domain.name}`),
 	);
@@ -278,12 +175,12 @@ function DomainCard({ domain }: { domain: DomainData }) {
 				</Menu>
 			</header>
 
-			<RecordTable
+			<RecordGroup
 				title="Required records"
 				hint="Add these at your DNS provider so mail can be delivered and trusted."
-				rows={required}
-				checking={check.isFetching}
-			/>
+			>
+				<RecordList records={required} checking={check.isFetching} />
+			</RecordGroup>
 
 			{optional.length ? (
 				<div>
@@ -299,16 +196,17 @@ function DomainCard({ domain }: { domain: DomainData }) {
 								!showOptional && "-rotate-90",
 							)}
 						/>
-						{optional.length} optional records
+						{optional.length} optional{" "}
+						{optional.length === 1 ? "record" : "records"}
 					</button>
 					{showOptional ? (
 						<div className="mt-3">
-							<RecordTable
+							<RecordGroup
 								title="Optional records"
 								hint="Not needed for mail to work. They turn on TLS failure reports and send bounces through your own domain instead of Amazon's."
-								rows={optional}
-								checking={check.isFetching}
-							/>
+							>
+								<RecordList records={optional} checking={check.isFetching} />
+							</RecordGroup>
 						</div>
 					) : null}
 				</div>
@@ -440,36 +338,12 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 				</Button>
 			</header>
 
-			<div className="border-border overflow-hidden rounded-lg border">
-				<div className="border-border bg-hover text-muted-foreground grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)] gap-3 border-b px-4 py-2 text-[12px] font-medium max-md:hidden">
-					<span>Type</span>
-					<span>Name</span>
-					<span>Value</span>
-				</div>
-				<div className="grid grid-cols-[52px_minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-3 px-4 py-2.5 max-md:grid-cols-1 max-md:gap-1">
-					<span className="font-mono text-[12px] font-medium">
-						{record.type}
-					</span>
-					<div className="flex min-w-0 items-center gap-1">
-						<span
-							className="truncate font-mono text-[12px]"
-							title={record.name}
-						>
-							{record.host}
-						</span>
-						<CopyButton value={record.host} label="name" />
-					</div>
-					<div className="flex min-w-0 items-center gap-1">
-						<span
-							className="truncate font-mono text-[12px]"
-							title={record.value}
-						>
-							{record.value}
-						</span>
-						<CopyButton value={record.value} label="value" />
-					</div>
-				</div>
-			</div>
+			<RecordList
+				records={recordRows(
+					[{ ...record, priority: null, purpose: "Domain ownership" }],
+					domain.providers.dns?.apex,
+				)}
+			/>
 			<p className="text-subtle text-[12.5px]">
 				{domain.zone === domain.name ? null : (
 					<>

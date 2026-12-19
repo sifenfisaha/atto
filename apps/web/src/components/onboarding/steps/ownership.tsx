@@ -4,13 +4,13 @@ import { ArrowRight, ArrowUpRight, CircleAlert, RotateCw } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { RecordList } from "@/components/dns-records";
+import { RecordList, recordRows } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
 
 import { useFlow } from "../flow";
 import { Note, StepFrame } from "../frame";
-import { hostFor, type Providers, unbroken } from "../model";
+import { type Providers, unbroken } from "../model";
 import { useVerify } from "../queries";
 
 const ADVANCE_MS = 1600;
@@ -35,8 +35,6 @@ export function OwnershipStep() {
 	}, [verifiedNow, provenAtOpen]);
 
 	if (!domain) return null;
-	const record = domain.verification;
-	const host = hostFor(record.host, domain.providers);
 	const conflict = result && !result.ok && result.code === "CONFLICT";
 
 	return (
@@ -77,16 +75,16 @@ export function OwnershipStep() {
 			) : (
 				<>
 					<RecordList
-						records={[
-							{
-								type: record.type,
-								host: host.text,
-								name: record.name,
-								value: record.value,
-								priority: null,
-								purpose: "Proves ownership",
-							},
-						]}
+						records={recordRows(
+							[
+								{
+									...domain.verification,
+									priority: null,
+									purpose: "Proves ownership",
+								},
+							],
+							domain.providers.dns?.apex,
+						)}
 					/>
 					<ProviderHelp
 						providers={domain.providers}
