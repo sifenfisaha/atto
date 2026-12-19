@@ -91,8 +91,13 @@ function DomainCard({ domain }: { domain: DomainData }) {
 		}),
 	);
 
-	// Until the check answers, the records are listed without a status.
-	const records = check.data?.records ?? domain.records;
+	// Until the check answers (or when it fails), each record is "Not checked".
+	const records =
+		check.data?.records ??
+		domain.records.map((record) => ({
+			...record,
+			status: "unknown" as const,
+		}));
 	const sending = check.data?.sending ?? domain.sending;
 	const wait =
 		sending === "pending" ? SENDING_WAIT[sendingWait(check.data)] : null;
