@@ -14,6 +14,7 @@ import {
 } from "@/components/form";
 import { VerifyEmail } from "@/components/verify-email";
 import { authClient } from "@/lib/auth-client";
+import { usePendingEmail } from "@/lib/pending-email";
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -21,7 +22,10 @@ export default function LoginPage() {
 	const [password, setPassword] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState(false);
-	const [unverified, setUnverified] = useState(false);
+	// An unconfirmed account's address, waiting for its code. It survives a
+	// refresh; the first code goes out only when sign-in finds it unconfirmed.
+	const awaiting = usePendingEmail("sign-in");
+	const [sendOnOpen, setSendOnOpen] = useState(false);
 	const emailInput = useRef<HTMLInputElement>(null);
 
 	const submit = async (event: React.FormEvent) => {
@@ -33,7 +37,8 @@ export default function LoginPage() {
 			setPending(false);
 			// The account exists but its address was never confirmed: finish that now.
 			if (result.error.code === "EMAIL_NOT_VERIFIED") {
-				setUnverified(true);
+				setSendOnOpen(true);
+				awaiting.set(email.trim());
 				return;
 			}
 			setError(
@@ -49,25 +54,29 @@ export default function LoginPage() {
 		router.refresh();
 	};
 
-	if (unverified) {
+	if (awaiting.email) {
+		const address = awaiting.email;
 		return (
 			<SplitShell stage={<PathStage stage="code" />}>
 				<div className="rise">
 					<VerifyEmail
-						email={email.trim()}
-						password={password}
-						sendOnOpen
+						email={address}
+						password={password || null}
+						sendOnOpen={sendOnOpen}
 						onVerified={() => {
+							awaiting.forget();
 							router.push("/mail/inbox");
 							router.refresh();
 						}}
 						onChangeEmail={() => {
-							setUnverified(false);
+							setEmail(address);
+							awaiting.set(null);
 							requestAnimationFrame(() => emailInput.current?.select());
 						}}
-						onRestart={() =>
-							router.push(`/signup?email=${encodeURIComponent(email.trim())}`)
-						}
+						onRestart={() => {
+							awaiting.forget();
+							router.push(`/signup?email=${encodeURIComponent(address)}`);
+						}}
 					/>
 				</div>
 			</SplitShell>

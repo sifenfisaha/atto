@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 
 import { AuthShell, SplitShell } from "@/components/auth-shell";
 import { PathStage } from "@/components/auth-stages";
@@ -17,11 +17,10 @@ import {
 } from "@/components/form";
 import { VerifyEmail } from "@/components/verify-email";
 import { authClient } from "@/lib/auth-client";
+import { usePendingEmail } from "@/lib/pending-email";
 import { orpc } from "@/utils/orpc";
 
 const MIN_PASSWORD = 10;
-/** The email of a sign-up waiting for its code, for this tab. */
-const PENDING_KEY = "atto-pending-sign-up";
 
 function SignUp() {
 	const router = useRouter();
@@ -37,7 +36,7 @@ function SignUp() {
 	);
 	const invitedEmail = invite.data?.valid ? invite.data.email : null;
 
-	const [stage, setStage] = useState<"account" | "code">("account");
+	const awaiting = usePendingEmail("sign-up");
 	const [name, setName] = useState("");
 	const [typedEmail, setTypedEmail] = useState<string | null>(null);
 	const [password, setPassword] = useState("");
@@ -76,22 +75,13 @@ function SignUp() {
 			);
 			return;
 		}
-		sessionStorage.setItem(PENDING_KEY, email.trim());
-		setStage("code");
+		awaiting.set(email.trim());
 	};
 
-	// A refresh on the code step comes back to it. The password is gone from
-	// memory by then, so the code step asks for it.
-	useEffect(() => {
-		const pendingEmail = sessionStorage.getItem(PENDING_KEY);
-		if (!pendingEmail) return;
-		setTypedEmail(pendingEmail);
-		setStage("code");
-	}, []);
-
 	const backToForm = (focus: "email" | "password") => {
-		sessionStorage.removeItem(PENDING_KEY);
-		setStage("account");
+		// After a refresh the form is empty: bring the address back into it.
+		setTypedEmail(awaiting.email);
+		awaiting.set(null);
 		if (focus === "password") setPassword("");
 		requestAnimationFrame(() =>
 			focus === "email"
@@ -100,16 +90,18 @@ function SignUp() {
 		);
 	};
 
-	if (stage === "code") {
+	// A refresh on the code step comes back to it. The password is gone from
+	// memory by then, so the code step asks for it.
+	if (awaiting.email) {
 		return (
 			<SplitShell stage={<PathStage stage="code" />}>
 				<div className="rise">
 					<VerifyEmail
-						email={email.trim()}
+						email={awaiting.email}
 						password={password || null}
 						sendOnOpen={false}
 						onVerified={() => {
-							sessionStorage.removeItem(PENDING_KEY);
+							awaiting.forget();
 							router.push("/onboarding");
 							router.refresh();
 						}}
