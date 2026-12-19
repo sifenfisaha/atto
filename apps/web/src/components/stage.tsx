@@ -104,8 +104,10 @@ export function Window({
 }
 
 /**
- * The stage's two-line headline. The copy crossfades when its key changes, so
- * each step can say its own thing without the stage jumping.
+ * The stage's two-line headline. The second line sits on a chip of deeper
+ * aurora, the way the landing page's headline does. The copy crossfades when
+ * its key changes, so each step can say its own thing without the stage
+ * jumping.
  */
 export function StageCopy({
 	id,
@@ -120,7 +122,7 @@ export function StageCopy({
 }) {
 	const reduce = useReducedMotion();
 	return (
-		<div className="relative min-h-[150px]">
+		<div className="relative min-h-[176px]">
 			<AnimatePresence mode="wait" initial={false}>
 				<motion.div
 					key={id}
@@ -136,13 +138,15 @@ export function StageCopy({
 							: { opacity: 0, y: -8, transition: { duration: 0.16 } }
 					}
 				>
-					<h2 className="text-stage-ink text-[clamp(30px,2.7vw,42px)] leading-[1.12] font-medium tracking-[-0.035em] text-balance">
+					<h2 className="text-stage-ink text-[clamp(30px,2.7vw,42px)] leading-[1.26] font-medium tracking-[-0.035em]">
 						{title}
 						<br />
-						<span className="opacity-55">{accent}</span>
+						<span className="aurora aurora-chip -ml-0.5 inline-block rounded-[14px] px-3.5 pb-[0.07em] leading-[1.14] font-semibold italic">
+							{accent}
+						</span>
 					</h2>
 					{body ? (
-						<p className="text-stage-ink/70 mt-4 max-w-[42ch] text-[15px] leading-relaxed text-pretty">
+						<p className="text-stage-ink/70 mt-5 max-w-[42ch] text-[15px] leading-relaxed text-pretty">
 							{body}
 						</p>
 					) : null}

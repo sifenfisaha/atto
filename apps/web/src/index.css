@@ -208,6 +208,23 @@
 	}
 }
 
+/* Highlighted words in the headline: the same wash, in deeper colours. */
+.aurora-chip {
+	--aurora-base: #24402f;
+	--aurora-1: #e0672f;
+	--aurora-2: #d99a2b;
+	--aurora-3: #2f8f5f;
+	--aurora-4: #3f6fd0;
+	--aurora-5: #c04f80;
+	position: relative;
+	isolation: isolate;
+	overflow: hidden;
+	color: #fff;
+	text-shadow: 0 1px 14px rgb(0 0 0 / 28%);
+	background-size: 260% 260%;
+	animation-duration: 14s;
+}
+
 /* The landing hero's graph paper, fading out towards the bottom. */
 .stage-grid {
 	background-image:

@@ -47,7 +47,7 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
 		case "dns":
 			return {
 				title: "Then point its mail",
-				accent: "here.",
+				accent: "at its new home.",
 				body: `Change a few records${dnsHost ? ` at ${dnsHost}` : ""}. We check them every few seconds and tick each one off as it appears.`,
 			};
 		case "test":
