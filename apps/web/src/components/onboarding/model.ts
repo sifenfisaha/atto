@@ -98,18 +98,46 @@ export function standing(check: DomainCheck | undefined): Standing {
 
 /**
  * While Amazon SES has sending pending, what it waits for: its DKIM records
- * to show up in DNS ("records"), or its own look at them ("confirm").
+ * to show up in DNS, or its own look at them once they have. Until a check
+ * says which, "unknown".
  */
 export function sendingWait(check: DomainCheck | undefined) {
-	const keys =
-		check?.records.filter(
-			(record) =>
-				record.type === "CNAME" && record.name.includes("._domainkey."),
-		) ?? [];
+	if (!check) return "unknown";
+	const keys = check.records.filter(
+		(record) => record.type === "CNAME" && record.name.includes("._domainkey."),
+	);
 	return keys.some((record) => record.status !== "verified")
 		? "records"
 		: "confirm";
 }
+
+/** The same words for a pending sender wherever it shows. */
+export const SENDING_WAIT: Record<
+	ReturnType<typeof sendingWait>,
+	{ label: string; badge: string; title: string; text: string }
+> = {
+	records: {
+		label: "Waiting on DNS",
+		badge: "Sending: waiting on DNS",
+		title: "Sending waits for the DKIM records",
+		text: "Amazon SES signs the mail you send. It starts once it finds its DKIM records in DNS.",
+	},
+	confirm: {
+		label: "Waiting on Amazon SES",
+		badge: "Sending: waiting on Amazon SES",
+		title: "Sending turns on by itself",
+		text: "The DKIM records are in place. Amazon SES is confirming them, usually within minutes and at most 72 hours.",
+	},
+	unknown: {
+		label: "Not ready yet",
+		badge: "Sending: not ready yet",
+		title: "Sending turns on by itself",
+		text: "Amazon SES signs the mail you send. It starts once it confirms the DKIM records.",
+	},
+};
+
+/** Why the outside half of sending is off while SES has the domain pending. */
+export const REFUSED = "Until then, mail to other providers is refused.";
 
 /**
  * What a record does, in the word mail people use for it: MX, SPF, DKIM

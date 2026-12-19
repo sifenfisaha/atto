@@ -32,7 +32,9 @@ import { Note, StepFrame } from "../frame";
 import {
 	type CheckedRecord,
 	type DomainCheck,
+	REFUSED,
 	recordProgress,
+	SENDING_WAIT,
 	sendingWait,
 	unbroken,
 } from "../model";
@@ -450,16 +452,10 @@ function Sending({
 				Mail from your domain goes out signed through Amazon SES.
 			</Note>
 		);
-	return sendingWait(check) === "records" ? (
-		<Note icon={<Hourglass />} title="Sending waits for the DKIM records">
-			Amazon SES signs the mail you send. It starts once it finds its DKIM
-			records above in DNS. Until then, mail to other providers is refused.
-		</Note>
-	) : (
-		<Note icon={<Hourglass />} title="Sending turns on by itself">
-			The DKIM records are in place. Amazon SES is confirming them, usually
-			within minutes and at most 72 hours. Until then, mail to other providers
-			is refused.
+	const wait = SENDING_WAIT[sendingWait(check)];
+	return (
+		<Note icon={<Hourglass />} title={wait.title}>
+			{wait.text} {REFUSED}
 		</Note>
 	);
 }

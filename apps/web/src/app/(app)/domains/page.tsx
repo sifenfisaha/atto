@@ -17,6 +17,11 @@ import { toast } from "sonner";
 
 import { useApp } from "@/components/app-context";
 import { RecordList, recordRows } from "@/components/dns-records";
+import {
+	REFUSED,
+	SENDING_WAIT,
+	sendingWait,
+} from "@/components/onboarding/model";
 import { Page } from "@/components/page";
 import {
 	Badge,
@@ -89,6 +94,8 @@ function DomainCard({ domain }: { domain: DomainData }) {
 	// Until the check answers, the records are listed without a status.
 	const records = check.data?.records ?? domain.records;
 	const sending = check.data?.sending ?? domain.sending;
+	const wait =
+		sending === "pending" ? SENDING_WAIT[sendingWait(check.data)] : null;
 	const apex = domain.providers.dns?.apex;
 	const required = recordRows(
 		records.filter((record) => record.required),
@@ -126,9 +133,9 @@ function DomainCard({ domain }: { domain: DomainData }) {
 							<Badge tone="success" dot>
 								Sending: ready
 							</Badge>
-						) : sending === "pending" ? (
+						) : wait ? (
 							<Badge tone="warning" dot>
-								Sending: waiting for DKIM records
+								{wait.badge}
 							</Badge>
 						) : null}
 					</div>
@@ -137,10 +144,9 @@ function DomainCard({ domain }: { domain: DomainData }) {
 						{domain.addressCount === 1 ? "address" : "addresses"}
 						{domain.mailHost ? ` · mail server ${domain.mailHost}` : ""}
 					</p>
-					{sending === "pending" ? (
+					{wait ? (
 						<p className="text-muted-foreground text-[12.5px]">
-							Mail to other providers starts once Amazon SES finds the DKIM
-							records below. It can take up to 72 hours after you add them.
+							{wait.text} {REFUSED}
 						</p>
 					) : null}
 				</div>

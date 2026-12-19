@@ -14,7 +14,7 @@ import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
 import { StepFrame } from "../frame";
-import { sendingWait } from "../model";
+import { REFUSED, SENDING_WAIT, sendingWait } from "../model";
 import { useCheck, useInbox } from "../queries";
 
 /**
@@ -58,7 +58,8 @@ export function TestStep() {
 	const sending = result?.sending ?? domain?.sending ?? null;
 	// Amazon SES refuses mail to other providers until it confirms DKIM,
 	// and it can only do that once its DKIM records are in DNS.
-	const blocked = sending === "pending" ? sendingWait(result) : null;
+	const blocked =
+		sending === "pending" ? SENDING_WAIT[sendingWait(result)] : null;
 	const mx = result?.records.find((record) => record.type === "MX");
 
 	const [to, setTo] = useState(() =>
@@ -203,15 +204,7 @@ export function TestStep() {
 				icon={<Send />}
 				title="Send"
 				status={sent ? "done" : blocked ? "blocked" : "waiting"}
-				statusLabel={
-					sent
-						? "Sent"
-						: blocked === "records"
-							? "Waiting on DNS"
-							: blocked
-								? "Waiting on Amazon SES"
-								: "Ready"
-				}
+				statusLabel={sent ? "Sent" : blocked ? blocked.label : "Ready"}
 			>
 				{sent ? (
 					<p className="text-[13.5px] leading-relaxed">
@@ -262,11 +255,9 @@ export function TestStep() {
 						>
 							{send.error
 								? send.error.message
-								: blocked === "records"
-									? "Mail to other providers is refused until Amazon SES confirms DKIM, and its DKIM records aren't in DNS yet. Add them in Switch DNS and this unlocks by itself."
-									: blocked
-										? "The DKIM records are in place. Amazon SES is confirming them, usually within minutes. Until then mail to other providers is refused, so this unlocks by itself."
-										: "It asks for a reply, so answering it tests receiving too."}
+								: blocked
+									? `${blocked.text} ${REFUSED} This unlocks by itself.`
+									: "It asks for a reply, so answering it tests receiving too."}
 						</p>
 					</div>
 				)}
