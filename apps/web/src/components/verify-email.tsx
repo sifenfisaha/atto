@@ -160,6 +160,8 @@ export function VerifyEmail({
 			type: "email-verification",
 		});
 		if (result.error) {
+			// Nothing went out, so there is nothing to wait for.
+			if (result.error.status !== 429) setResendAt(0);
 			setFailure(
 				result.error.status === 429
 					? {
@@ -214,6 +216,9 @@ export function VerifyEmail({
 			const next = failureFor(result.error, password === null);
 			setPending(false);
 			setFailure(next);
+			// The cooldown only spaces out codes that still work; a spent or
+			// expired one can be replaced at once.
+			if (next.needsNewCode) setResendAt(0);
 			if (next.restart) return;
 			setAttempt((value) => value + 1);
 			setCode("");
