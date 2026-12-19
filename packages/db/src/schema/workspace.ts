@@ -28,6 +28,8 @@ export const workspace = sqliteTable("workspace", {
 	status: text("status", { enum: ["active", "suspended"] })
 		.default("active")
 		.notNull(),
+	/** When the owner finished (or skipped) guided setup. Null sends them to it. */
+	onboardedAt: integer("onboarded_at", { mode: "timestamp_ms" }),
 	createdAt: createdAt(),
 });
 
@@ -51,7 +53,9 @@ export const workspaceMember = sqliteTable(
 
 /**
  * A mail domain claimed by a workspace. It only becomes active on the mail
- * server once the workspace proves it controls the domain's DNS.
+ * server once the workspace proves it controls the domain's DNS. Any number
+ * of workspaces may claim a name, each with its own token; the first to prove
+ * it gets it, and then no other workspace can activate it.
  */
 export const domain = sqliteTable(
 	"domain",
@@ -69,12 +73,15 @@ export const domain = sqliteTable(
 		createdAt: createdAt(),
 	},
 	(table) => [
-		uniqueIndex("domain_name_idx").on(table.name),
+		uniqueIndex("domain_workspace_name_idx").on(table.workspaceId, table.name),
+		uniqueIndex("domain_active_name_idx")
+			.on(table.name)
+			.where(sql`${table.serverId} is not null`),
 		index("domain_workspaceId_idx").on(table.workspaceId),
 	],
 );
 
-/** Sign-up is by invitation: an unused invite for the email is required. */
+/** An invite from the operator. Sign-up is open; an invite link only fills in the email. */
 export const invite = sqliteTable(
 	"invite",
 	{
