@@ -1,5 +1,8 @@
 import type { DnsRecord } from "@mail/jmap/admin";
 
+import { competes, normalize } from "./dns";
+import { importable } from "./zone-file";
+
 /**
  * Setting a domain's records at its DNS host without copying them by hand.
  *
@@ -93,9 +96,69 @@ export type CloudflareApplied =
  * Only names in `expected` are touched, and at those names only records that
  * compete with ours, by the same rule `checkRecords` applies to public DNS.
  */
-export function planZone(
-	_expected: DnsRecord[],
-	_zone: ZoneRecord[],
-): ZonePlan {
-	throw new Error("planZone is not built yet");
+export function planZone(expected: DnsRecord[], zone: ZoneRecord[]): ZonePlan {
+	// The placeholder A record has no value to publish, so its name is not touched.
+	const ours = expected.filter(importable);
+	const at = Map.groupBy(zone, (record) => normalize(record.name));
+	const zoneAt = (record: DnsRecord) => at.get(normalize(record.name)) ?? [];
+	const holds = (record: DnsRecord) =>
+		zoneAt(record).some((found) => isExactly(found, record));
+
+	// Each record in the way is removed once, for the first expected record it blocks.
+	const removals = new Map<
+		string,
+		{ found: ZoneRecord; record: DnsRecord; index: number }
+	>();
+	ours.forEach((record, index) => {
+		for (const found of zoneAt(record))
+			if (
+				!removals.has(found.id) &&
+				competes(record, { type: found.type, value: servedValue(found) }) &&
+				!ours.some((other) => isExactly(found, other))
+			)
+				removals.set(found.id, { found, record, index });
+	});
+
+	return {
+		changes: [
+			...[...removals.values()]
+				.sort(
+					(a, b) =>
+						a.index - b.index ||
+						a.found.type.localeCompare(b.found.type) ||
+						(a.found.priority ?? 0) - (b.found.priority ?? 0) ||
+						servedValue(a.found).localeCompare(servedValue(b.found)) ||
+						a.found.id.localeCompare(b.found.id),
+				)
+				.map(
+					({ found, record }): ZoneChange => ({
+						op: "remove",
+						record: found,
+						for: record,
+					}),
+				),
+			...ours
+				.filter((record) => !holds(record))
+				.map((record): ZoneChange => ({ op: "add", record })),
+		],
+		unchanged: ours.filter(holds),
+	};
 }
+
+/**
+ * A zone record's value as DNS serves it. Hosts may keep TXT content as
+ * quoted character strings (`"v=spf1 " "-all"`), which DNS joins.
+ */
+function servedValue(record: ZoneRecord): string {
+	if (record.type !== "TXT" || !record.content.trim().startsWith('"'))
+		return record.content;
+	return [...record.content.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
+		.map((match) => (match[1] ?? "").replace(/\\(.)/g, "$1"))
+		.join("");
+}
+
+const isExactly = (found: ZoneRecord, record: DnsRecord) =>
+	found.type === record.type &&
+	normalize(found.name) === normalize(record.name) &&
+	normalize(servedValue(found)) === normalize(record.value) &&
+	(record.priority === null || found.priority === record.priority);
