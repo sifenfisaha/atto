@@ -428,6 +428,7 @@ describe("the apply link", () => {
 					"groupId=mail",
 					"host=eu",
 					redirect,
+					"sesregion=eu-north-1",
 				],
 			],
 		];
@@ -526,11 +527,14 @@ describe("the drift guard", () => {
 				),
 		],
 		[
-			"another SES region",
+			"a bounce host whose region is not one label",
 			(rs) =>
 				rs.map((r) =>
 					r.type === "MX" && r.host === "bounce"
-						? { ...r, value: "feedback-smtp.us-east-1.amazonses.com" }
+						? {
+								...r,
+								value: "feedback-smtp.us-east-1.evil.example.amazonses.com",
+							}
 						: r,
 				),
 		],
@@ -599,6 +603,16 @@ describe("the drift guard", () => {
 		test(`gives no link for ${what}`, async () => {
 			expect(await link(change(mailRecords("supported.example")))).toBeNull();
 		});
+
+	test("follows Atto to another SES region", async () => {
+		const records = mailRecords("supported.example").map((r) =>
+			r.type === "MX" && r.host === "bounce"
+				? { ...r, value: "feedback-smtp.us-east-1.amazonses.com" }
+				: r,
+		);
+		const params = new URL((await link(records))?.url ?? "").searchParams;
+		expect(params.get("sesregion")).toBe("us-east-1");
+	});
 
 	test("gives no link for the mail server's own DKIM keys (no Amazon SES)", async () => {
 		const records = mailRecords("supported.example")
