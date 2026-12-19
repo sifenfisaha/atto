@@ -1,6 +1,6 @@
 import type { DnsRecord } from "@mail/jmap/admin";
 
-import { competes, normalize } from "./dns";
+import { competes, normalize, satisfies } from "./dns";
 import { importable } from "./zone-file";
 
 /**
@@ -48,7 +48,7 @@ export type ZoneChange =
 
 export type ZonePlan = {
 	changes: ZoneChange[];
-	/** Expected records the zone already holds exactly. */
+	/** Expected records the zone already holds, or holds an equivalent of. */
 	unchanged: DnsRecord[];
 };
 
@@ -102,7 +102,7 @@ export function planZone(expected: DnsRecord[], zone: ZoneRecord[]): ZonePlan {
 	const at = Map.groupBy(zone, (record) => normalize(record.name));
 	const zoneAt = (record: DnsRecord) => at.get(normalize(record.name)) ?? [];
 	const holds = (record: DnsRecord) =>
-		zoneAt(record).some((found) => isExactly(found, record));
+		zoneAt(record).some((found) => fulfils(found, record));
 
 	// Each record in the way is removed once, for the first expected record it blocks.
 	const removals = new Map<
@@ -114,7 +114,7 @@ export function planZone(expected: DnsRecord[], zone: ZoneRecord[]): ZonePlan {
 			if (
 				!removals.has(found.id) &&
 				competes(record, { type: found.type, value: servedValue(found) }) &&
-				!ours.some((other) => isExactly(found, other))
+				!ours.some((other) => fulfils(found, other))
 			)
 				removals.set(found.id, { found, record, index });
 	});
@@ -157,8 +157,9 @@ function servedValue(record: ZoneRecord): string {
 		.join("");
 }
 
-const isExactly = (found: ZoneRecord, record: DnsRecord) =>
+/** The zone record does the expected record's job: the same, or an SPF policy that covers ours. */
+const fulfils = (found: ZoneRecord, record: DnsRecord) =>
 	found.type === record.type &&
 	normalize(found.name) === normalize(record.name) &&
-	normalize(servedValue(found)) === normalize(record.value) &&
+	satisfies(record, servedValue(found)) &&
 	(record.priority === null || found.priority === record.priority);

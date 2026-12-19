@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { DnsRecord } from "@mail/jmap/admin";
 
 import { planZone, type ZonePlan, type ZoneRecord } from "../src/auto-setup";
+import { satisfies } from "../src/dns";
 
 const want = (
 	name: string,
@@ -253,6 +254,25 @@ const cases: {
 		unchanged: [],
 	},
 	{
+		name: "an SPF policy that already covers ours stays, merged or not",
+		zone: [
+			found(
+				"merged",
+				"example.com",
+				"TXT",
+				"v=spf1 include:_spf.google.com include:seefun.dev ~all",
+			),
+		],
+		changes: ADD_ALL.filter((line) => !line.includes("v=spf1")),
+		unchanged: ["TXT example.com"],
+	},
+	{
+		name: "an SPF policy that lets everyone send is replaced even with our rule in it",
+		zone: [found("open", "example.com", "TXT", "v=spf1 include:seefun.dev +all")],
+		changes: ["remove open for TXT example.com", ...ADD_ALL],
+		unchanged: [],
+	},
+	{
 		name: "a record matching one of two expected MX hosts stays",
 		expected: [MX, want("example.com", "MX", "mx2.seefun.dev", 20)],
 		zone: [
@@ -313,5 +333,29 @@ describe("planZone", () => {
 			"remove c for MX example.com",
 			"remove spf for TXT example.com",
 		]);
+	});
+});
+
+describe("satisfies", () => {
+	const spf = { type: "TXT", value: "v=spf1 mx -all" };
+	test.each([
+		["the same policy", "v=spf1 mx -all", true],
+		["the same policy in other case and spacing", "V=SPF1  MX  -all", true],
+		["ours merged into another, ending softly", "v=spf1 include:_spf.google.com mx ~all", true],
+		["a policy without our rule", "v=spf1 include:_spf.google.com ~all", false],
+		["our rule but letting anyone send", "v=spf1 mx +all", false],
+		["our rule with a neutral ending", "v=spf1 mx ?all", false],
+		["our rule and no ending", "v=spf1 mx", false],
+	])("SPF: %s", (_name, value, result) => {
+		expect(satisfies(spf, value)).toBe(result);
+	});
+
+	test("other records must match exactly", () => {
+		const dmarc = { type: "TXT", value: "v=DMARC1; p=reject" };
+		expect(satisfies(dmarc, "v=DMARC1; p=reject")).toBe(true);
+		expect(satisfies(dmarc, "v=DMARC1; p=none")).toBe(false);
+		const mx = { type: "MX", value: "mx.seefun.dev" };
+		expect(satisfies(mx, "MX.seefun.dev.")).toBe(true);
+		expect(satisfies(mx, "mx.other.example")).toBe(false);
 	});
 });

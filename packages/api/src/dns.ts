@@ -48,6 +48,38 @@ export function competes(
 	);
 }
 
+const SPF_ALL = /^[-~?+]?all$/;
+
+/**
+ * Whether a value found where an expected record belongs does that record's
+ * job. Values must match, except an SPF policy: a DNS host may merge our rules
+ * into the policy already there (Domain Connect's SPFM does, and the spec says
+ * not to demand an exact match), so a policy that holds every rule of ours
+ * and still refuses, or softly refuses, everyone else will do.
+ */
+export function satisfies(
+	expected: { type: string; value: string },
+	value: string,
+): boolean {
+	if (normalize(value) === normalize(expected.value)) return true;
+	if (
+		expected.type !== "TXT" ||
+		txtKind(expected.value) !== "v=spf1" ||
+		txtKind(value) !== "v=spf1"
+	)
+		return false;
+	const terms = normalize(value).split(" ");
+	const last = terms.at(-1) ?? "";
+	return (
+		(last === "-all" || last === "~all") &&
+		normalize(expected.value)
+			.split(" ")
+			.slice(1)
+			.filter((term) => !SPF_ALL.test(term))
+			.every((term) => terms.includes(term))
+	);
+}
+
 /** The values public DNS holds at the record's name, of the record's type. */
 async function valuesAt(
 	resolver: Resolver,
@@ -95,7 +127,7 @@ async function lookup(
 	// The A record of a mail host inside the customer's domain has no value
 	// to compare: the page asks for "your server's IP address".
 	if (record.type === "A") return { status: "verified", found };
-	const ours = (value: string) => normalize(value) === normalize(record.value);
+	const ours = (value: string) => satisfies(record, value);
 	// Another MX host or a second SPF policy beside ours still takes mail or
 	// breaks the policy, so ours has to be the only one.
 	return {
