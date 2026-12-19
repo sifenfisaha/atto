@@ -188,8 +188,8 @@ function RecordName({
 }
 
 /**
- * One value going or coming. A long key is cut to two lines; the record
- * list under the card has it whole.
+ * One value going or coming. A long key to add is cut to two lines; the
+ * record list under the card has it whole.
  */
 function ValueLine({
 	tone,
@@ -214,8 +214,11 @@ function ValueLine({
 			<span
 				title={value}
 				className={cn(
-					"line-clamp-2 min-w-0 flex-1 basis-48 break-all",
-					tone === "remove" && "decoration-destructive/70 line-through",
+					"min-w-0 flex-1 basis-48 break-all",
+					// What goes is shown whole; a long new key is cut to two lines.
+					tone === "remove"
+						? "decoration-destructive/70 line-through"
+						: "line-clamp-2",
 				)}
 			>
 				{value}

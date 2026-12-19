@@ -6,7 +6,7 @@ import type {
 	CloudflareProblem,
 	ZoneChange,
 } from "@mail/api/auto-setup";
-import { useReducer } from "react";
+import { useReducer, useRef } from "react";
 
 import { client } from "@/utils/orpc";
 
@@ -109,8 +109,9 @@ export function keyFlow(state: KeyFlow, event: KeyEvent): KeyFlow {
 					: state)
 			);
 		}
+		// Reading the zone changes nothing, so it can be left; applying can't.
 		case "close":
-			return isBusy(state) ? state : { at: "idle" };
+			return state.at === "applying" ? state : { at: "idle" };
 	}
 }
 
@@ -130,7 +131,14 @@ export const PROBLEM_NEXT: Record<Problem, "key" | "retry"> = {
 /** A token the way Cloudflare issues one; the server checks the same shape. */
 const TOKEN = /^[A-Za-z0-9_-]{30,80}$/;
 
-export const looksLikeToken = (value: string) => TOKEN.test(value.trim());
+/**
+ * The token in what was pasted: the token alone, or the "test this token"
+ * command Cloudflare shows beside it, which carries it after Bearer.
+ */
+export function parseKey(text: string) {
+	const value = (text.match(/Bearer\s+([^\s"']+)/)?.[1] ?? text).trim();
+	return TOKEN.test(value) ? value : null;
+}
 
 /** Everything Cloudflare is asked to do, turning Email Routing off included. */
 export const changeCount = (preview: Planned) =>
@@ -196,6 +204,8 @@ export function useKeyFlow({
 	const { cloudflareKey, setCloudflareKey } = useFlow();
 	const [state, dispatch] = useReducer(keyFlow, { at: "idle" });
 	const busy = isBusy(state);
+	// A check counts only while it's the latest: Cancel leaves it unanswered.
+	const checks = useRef(0);
 
 	/**
 	 * Lets go of the token as soon as it has no further use: it can't do the
@@ -218,10 +228,12 @@ export function useKeyFlow({
 		if (busy) return;
 		if (!key) return dispatch({ type: "open" });
 		if (pasted) setCloudflareKey(key);
+		const run = ++checks.current;
 		dispatch({ type: "check" });
 		const result = await quiet(
 			client.domains.cloudflarePreview({ id: domainId, key }),
 		);
+		if (run !== checks.current) return;
 		settle(
 			result,
 			result.ok && result.data.ok && changeCount(result.data) === 0,
@@ -249,7 +261,10 @@ export function useKeyFlow({
 		start: () => check(),
 		check,
 		apply,
-		close: () => dispatch({ type: "close" }),
+		close: () => {
+			checks.current++;
+			dispatch({ type: "close" });
+		},
 		/** Lets go of the token and asks for another. */
 		replaceKey: () => {
 			setCloudflareKey(null);

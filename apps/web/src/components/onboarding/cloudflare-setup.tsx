@@ -26,10 +26,10 @@ import {
 	changeCount,
 	changeKey,
 	type KeyFlow,
-	looksLikeToken,
 	type Planned,
 	PROBLEM_NEXT,
 	type Problem,
+	parseKey,
 	useKeyFlow,
 } from "./key-flow";
 import type { DomainItem } from "./model";
@@ -37,6 +37,7 @@ import {
 	BY_HAND,
 	count,
 	Fastest,
+	focusOnArrival,
 	Out,
 	SetupCard,
 	type Step,
@@ -73,6 +74,8 @@ const PROBLEMS: Record<
 		name: string;
 		/** It stopped while applying, so some changes may be made. */
 		midway: boolean;
+		/** What the server or Cloudflare said. */
+		message: string;
 	}) => { title: string; text: string }
 > = {
 	"key-invalid": () => ({
@@ -80,16 +83,17 @@ const PROBLEMS: Record<
 		text: "It may have been cut short when it was copied, or it has expired or been deleted. Nothing was changed. Paste it again, or create a new one.",
 	}),
 	"zone-missing": ({ name }) => ({
-		title: `That token can't see ${name}`,
+		title: `That token can't see ${unbroken(name)}`,
 		text: "The token works, but the zone that holds this domain isn't among the ones it covers, or the domain is in a different Cloudflare account. Nothing was changed. Create a token that covers it and paste that one.",
 	}),
 	"dns-permission": () => ({
 		title: "That token can't edit DNS records",
 		text: "It can see the zone but isn't allowed to change its DNS. Nothing was changed. The link below opens a new token with the right permission already set.",
 	}),
-	"email-routing-permission": () => ({
-		title: "Email Routing has to be turned off first",
-		text: "Cloudflare Email Routing receives this domain's mail and locks its records, and this token isn't allowed to turn it off. Nothing was changed. In Cloudflare, open Email, then Email Routing, then Settings, and disable it. Then check again.",
+	// Two causes with different advice, and the server's message has the right one.
+	"email-routing-permission": ({ message }) => ({
+		title: "Cloudflare Email Routing is in the way",
+		text: unbroken(message),
 	}),
 	cloudflare: ({ midway }) => ({
 		title: "Cloudflare answered with an error",
@@ -130,6 +134,7 @@ function titleFor(state: KeyFlow, name: string) {
 			return PROBLEMS[state.problem]({
 				name,
 				midway: state.during === "applying",
+				message: state.message,
 			}).title;
 	}
 }
@@ -201,11 +206,11 @@ export function CloudflareSetup({
 	const view = () => {
 		switch (state.at) {
 			case "idle":
-				return <Idle step={step} flow={flow} />;
+				return <Idle keyUrl={keyUrl} step={step} flow={flow} />;
 			case "key":
 				return <Paste keyUrl={keyUrl} name={domain.name} flow={flow} />;
 			case "checking":
-				return <Reading />;
+				return <Reading onCancel={flow.close} />;
 			case "review":
 			case "applying":
 				return (
@@ -247,7 +252,8 @@ export function CloudflareSetup({
 			icon={<Cloud />}
 			title={titleFor(state, domain.name)}
 			titleKey={state.at}
-			focusTitle={moved}
+			// Making a token, the paste field takes focus instead.
+			focusTitle={moved && state.at !== "key"}
 			aside={state.at === "idle" ? <Fastest /> : flow.busy ? <Spinner /> : null}
 		>
 			<p role="status" className="sr-only">
@@ -274,7 +280,15 @@ export function CloudflareSetup({
 
 type Flow = ReturnType<typeof useKeyFlow>;
 
-function Idle({ step, flow }: { step: Step; flow: Flow }) {
+function Idle({
+	keyUrl,
+	step,
+	flow,
+}: {
+	keyUrl: string;
+	step: Step;
+	flow: Flow;
+}) {
 	const [start, setStart] = useState<HTMLButtonElement | null>(null);
 	return (
 		<div className="flex flex-col items-start gap-3.5">
@@ -284,10 +298,16 @@ function Idle({ step, flow }: { step: Step; flow: Flow }) {
 					: COPY[step].pitch}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
-				<BigButton ref={setStart} className="h-10" onClick={flow.start}>
-					{flow.hasKey ? "Review the changes" : "Set up in Cloudflare"}
-					<ArrowRight />
-				</BigButton>
+				{flow.hasKey ? (
+					<BigButton ref={setStart} className="h-10" onClick={flow.start}>
+						Review the changes
+						<ArrowRight />
+					</BigButton>
+				) : (
+					<TokenPage keyUrl={keyUrl} onOpen={flow.start} tone="primary">
+						Set up in Cloudflare
+					</TokenPage>
+				)}
 				{flow.hasKey ? (
 					<BigButton
 						tone="ghost"
@@ -313,6 +333,54 @@ const TokenName = ({ name }: { name: string }) => (
 	</span>
 );
 
+/**
+ * Cloudflare's token page, opened in a new tab by a real link so no popup
+ * blocker stands in the way. The click also moves the card on to the paste.
+ */
+function TokenPage({
+	keyUrl,
+	onOpen,
+	tone,
+	children,
+}: {
+	keyUrl: string;
+	onOpen: () => void;
+	tone: "primary" | "secondary" | "ghost";
+	children: React.ReactNode;
+}) {
+	return (
+		<a
+			href={keyUrl}
+			target="_blank"
+			rel="noreferrer"
+			onClick={onOpen}
+			className={bigButtonClass(tone, "h-10")}
+		>
+			{children}
+			<ArrowUpRight />
+			<span className="sr-only">(opens in a new tab)</span>
+		</a>
+	);
+}
+
+/** A label as it reads on Cloudflare's own page. */
+const Ui = ({ children }: { children: React.ReactNode }) => (
+	<span className="text-foreground font-medium">{children}</span>
+);
+
+const Instruction = ({
+	n,
+	children,
+}: {
+	n: number;
+	children: React.ReactNode;
+}) => (
+	<li className="flex gap-3">
+		<Num n={n} />
+		<p className="min-w-0 flex-1 pt-0.5">{children}</p>
+	</li>
+);
+
 /** Where the token is made and pasted, in the words Cloudflare's page uses. */
 function Paste({
 	keyUrl,
@@ -323,53 +391,35 @@ function Paste({
 	name: string;
 	flow: Flow;
 }) {
-	const [field, setField] = useState<HTMLInputElement | null>(null);
 	return (
-		<ol className="flex flex-col gap-5">
-			<li className="flex gap-3">
-				<Num n={1} />
-				<div className="min-w-0 flex-1">
-					<p className="font-medium">Create the API token on Cloudflare</p>
-					<p className="text-muted-foreground mt-0.5">
-						The page opens already filled in: a token named{" "}
-						<TokenName name={name} /> that can edit DNS records and nothing
-						else. Select{" "}
-						<span className="text-foreground font-medium">
-							Continue to summary
-						</span>
-						, then{" "}
-						<span className="text-foreground font-medium">Create token</span>.
-					</p>
-					<a
-						href={keyUrl}
-						target="_blank"
-						rel="noreferrer"
-						// Back from Cloudflare's tab, the field is ready for the paste.
-						onClick={() => field?.focus({ preventScroll: true })}
-						className={bigButtonClass("secondary", "mt-3 h-10")}
-					>
-						Open Cloudflare's token page
-						<ArrowUpRight />
-						<span className="sr-only">(opens in a new tab)</span>
-					</a>
-				</div>
-			</li>
-			<li className="flex gap-3">
-				<Num n={2} />
-				<div className="min-w-0 flex-1">
-					<p className="font-medium">Copy the token and paste it here</p>
-					<p className="text-muted-foreground mt-0.5 mb-3">
-						Cloudflare shows the token once. Copy it, then come back to this
-						tab.
-					</p>
-					<TokenField
-						inputRef={setField}
-						onSubmit={flow.check}
-						onCancel={flow.close}
-					/>
-				</div>
-			</li>
-		</ol>
+		<div className="flex flex-col gap-4">
+			<p className="font-medium">
+				Cloudflare's token page opened in a new tab. There:
+			</p>
+			<ol className="flex flex-col gap-3">
+				<Instruction n={1}>
+					Under <Ui>Zone Resources</Ui>, make sure it includes{" "}
+					<span className="text-foreground font-medium">{unbroken(name)}</span>{" "}
+					or the zone it's in. Everything else is filled in.
+				</Instruction>
+				<Instruction n={2}>
+					Select <Ui>Continue to summary</Ui>, then <Ui>Create Token</Ui>.
+				</Instruction>
+				<Instruction n={3}>
+					Select <Ui>Copy</Ui>, come back to this tab and paste it below.
+				</Instruction>
+			</ol>
+			<TokenField
+				focus
+				onSubmit={flow.check}
+				onCancel={flow.close}
+				reopen={
+					<TokenPage keyUrl={keyUrl} onOpen={() => {}} tone="ghost">
+						Open Cloudflare's page again
+					</TokenPage>
+				}
+			/>
+		</div>
 	);
 }
 
@@ -379,24 +429,28 @@ function Paste({
  * step's form, so Enter is handled here instead of submitting the step.
  */
 function TokenField({
-	inputRef,
+	focus = false,
 	onSubmit,
 	onCancel,
+	reopen,
 }: {
-	inputRef?: (node: HTMLInputElement | null) => void;
+	/** Take focus on arrival, ready for the paste when the customer comes back. */
+	focus?: boolean;
 	onSubmit: (token: string) => void;
 	onCancel: () => void;
+	reopen?: React.ReactNode;
 }) {
 	const [value, setValue] = useState("");
 	const [refused, setRefused] = useState(false);
 	const submit = () => {
-		if (looksLikeToken(value)) onSubmit(value);
+		const key = parseKey(value);
+		if (key) onSubmit(key);
 		else setRefused(true);
 	};
 	return (
 		<div className="flex flex-col gap-3">
 			<TextField
-				ref={inputRef}
+				ref={focus ? focusOnArrival : undefined}
 				label="Cloudflare API token"
 				value={value}
 				placeholder="Paste the token"
@@ -417,8 +471,9 @@ function TokenField({
 					<span className="flex gap-1.5">
 						<Lock className="mt-[3px] size-3 shrink-0" aria-hidden />
 						<span>
-							We use the token for these changes only. It is never stored or
-							logged, and this tab forgets it when you leave setup.
+							It can edit DNS records and zone settings, the second so we can
+							turn Email Routing off. We use it for these changes and don't
+							store it.
 						</span>
 					</span>
 				}
@@ -427,10 +482,11 @@ function TokenField({
 					setRefused(false);
 				}}
 				onPaste={(event) => {
-					const pasted = event.clipboardData.getData("text");
-					if (!looksLikeToken(pasted)) return;
+					const key = parseKey(event.clipboardData.getData("text"));
+					if (!key) return;
 					event.preventDefault();
-					onSubmit(pasted);
+					setValue(key);
+					onSubmit(key);
 				}}
 				onKeyDown={(event) => {
 					if (event.key !== "Enter") return;
@@ -442,6 +498,7 @@ function TokenField({
 				<BigButton tone="secondary" className="h-10" onClick={submit}>
 					Check the token
 				</BigButton>
+				{reopen}
 				<BigButton tone="ghost" className="h-10" onClick={onCancel}>
 					Cancel
 				</BigButton>
@@ -451,19 +508,24 @@ function TokenField({
 }
 
 /** While the zone is read: the outline of the review that's coming. */
-function Reading() {
+function Reading({ onCancel }: { onCancel: () => void }) {
 	return (
-		<div aria-hidden className="flex flex-col gap-3 py-1">
-			<p className="text-muted-foreground">Nothing changes yet.</p>
-			{["w-3/5", "w-4/5", "w-2/5"].map((width) => (
-				<span
-					key={width}
-					className={cn(
-						"bg-active block h-3.5 rounded motion-safe:animate-pulse",
-						width,
-					)}
-				/>
-			))}
+		<div className="flex flex-col items-start gap-3.5">
+			<div aria-hidden className="flex w-full flex-col gap-3 py-1">
+				<p className="text-muted-foreground">Nothing changes yet.</p>
+				{["w-3/5", "w-4/5", "w-2/5"].map((width) => (
+					<span
+						key={width}
+						className={cn(
+							"bg-active block h-3.5 rounded motion-safe:animate-pulse",
+							width,
+						)}
+					/>
+				))}
+			</div>
+			<BigButton tone="ghost" className="h-10" onClick={onCancel}>
+				Cancel
+			</BigButton>
 		</div>
 	);
 }
@@ -491,7 +553,7 @@ function Review({
 				<Note
 					tone="success"
 					icon={<Check />}
-					title={`${preview.zone} already has ${unchanged.length === 1 ? "the record" : `all ${unchanged.length} records`}`}
+					title={`${unbroken(preview.zone)} already has ${unchanged.length === 1 ? "the record" : `all ${unchanged.length} records`}`}
 					className="w-full"
 				>
 					Each one is in Cloudflare exactly as it should be, so there is nothing
@@ -509,8 +571,10 @@ function Review({
 		<div className="flex flex-col gap-4">
 			<p className="text-muted-foreground">
 				In the Cloudflare zone{" "}
-				<span className="text-foreground font-medium">{preview.zone}</span>.{" "}
-				{applying ? "Making the changes now." : "Nothing has changed yet."}
+				<span className="text-foreground font-medium">
+					{unbroken(preview.zone)}
+				</span>
+				. {applying ? "Making the changes now." : "Nothing has changed yet."}
 			</p>
 			<div
 				aria-busy={applying || undefined}
@@ -659,8 +723,10 @@ function Stopped({
 	const { text } = PROBLEMS[state.problem]({
 		name,
 		midway: state.during === "applying",
+		message: state.message,
 	});
 	const next = PROBLEM_NEXT[state.problem];
+	const routing = state.problem === "email-routing-permission";
 	// Cloudflare's own words only where ours can't say what happened.
 	const quoted = state.problem === "cloudflare" || state.problem === "request";
 	return (
@@ -673,7 +739,7 @@ function Stopped({
 							{state.message}
 						</p>
 					) : null}
-					{state.problem === "email-routing-permission" ? (
+					{routing ? (
 						<Out href={EMAIL_ROUTING_URL} className="mt-2">
 							Open Email Routing in Cloudflare
 						</Out>
@@ -693,9 +759,11 @@ function Stopped({
 						<RotateCw />
 						Check again
 					</BigButton>
-					<BigButton tone="ghost" className="h-10" onClick={flow.replaceKey}>
-						Use another token
-					</BigButton>
+					{routing ? (
+						<TokenPage keyUrl={keyUrl} onOpen={flow.replaceKey} tone="ghost">
+							Create a new token
+						</TokenPage>
+					) : null}
 					<BigButton tone="ghost" className="h-10" onClick={flow.close}>
 						Cancel
 					</BigButton>
