@@ -33,9 +33,9 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
 	switch (step) {
 		case "domain":
 			return {
-				title: "Which domain",
-				accent: "should your mail use?",
-				body: "It stays registered where it is. We look up who runs its DNS, so every next step speaks their language.",
+				title: "Mail at your domain",
+				accent: "starts with its name.",
+				body: "We look up who runs its DNS and its mail today, so every step after this speaks their language.",
 			};
 		case "ownership":
 			return {
@@ -45,13 +45,13 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
 			};
 		case "addresses":
 			return {
-				title: "Make the addresses",
-				accent: "before the switch.",
+				title: "Addresses first,",
+				accent: "so nothing bounces.",
 				body: "Mail that arrives after the switch needs somewhere to land. Creating them first means nothing bounces.",
 			};
 		case "dns":
 			return {
-				title: "Now point its mail",
+				title: "Then point its mail",
 				accent: "here.",
 				body: `Change a few records${dnsHost ? ` at ${dnsHost}` : ""}. We check them every few seconds and tick each one off as it appears.`,
 			};

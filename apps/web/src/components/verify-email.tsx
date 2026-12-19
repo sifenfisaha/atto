@@ -185,7 +185,7 @@ export function VerifyEmail({
 				description={
 					<>
 						We sent a 6-digit code to{" "}
-						<span className="text-foreground font-medium break-all">
+						<span className="text-foreground font-medium break-words">
 							{email}
 						</span>
 						. It works for 10 minutes.

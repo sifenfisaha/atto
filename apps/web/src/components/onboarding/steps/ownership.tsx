@@ -84,7 +84,11 @@ export function OwnershipStep() {
 							},
 						]}
 					/>
-					<ProviderHelp providers={domain.providers} name={domain.name} />
+					<ProviderHelp
+						providers={domain.providers}
+						name={domain.name}
+						what="this TXT record"
+					/>
 					{conflict ? (
 						<Note tone="warning" icon={<CircleAlert />} title="This domain is taken">
 							{result.message}
@@ -102,36 +106,35 @@ export function OwnershipStep() {
 	);
 }
 
-/** Where to add the record, in the DNS host's own words when we know it. */
+/** Where to add records, in the DNS host's own words when we know it. */
 export function ProviderHelp({
 	providers,
 	name,
-	what = "the record",
+	what,
+	tips = false,
 }: {
 	providers: Providers;
 	name: string;
-	what?: string;
+	what: string;
+	/** Include the host's own tips, which are about the mail records. */
+	tips?: boolean;
 }) {
 	const dns = providers.dns;
+	const shown = tips ? (dns?.tips ?? []) : [];
 	return (
-		<Note
-			title={
-				dns ? `Your DNS is at ${dns.name}` : "Where your DNS lives"
-			}
-		>
+		<Note title={dns ? `Your DNS is at ${dns.name}` : "Where your DNS lives"}>
 			{dns ? (
 				<>
-					{dns.tips.length ? (
-						<ul className="mt-1 flex list-disc flex-col gap-1 pl-4">
-							{dns.tips.map((tip) => (
+					<p>
+						Open the DNS records for {name} there and add {what}.
+					</p>
+					{shown.length ? (
+						<ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4">
+							{shown.map((tip) => (
 								<li key={tip}>{tip}</li>
 							))}
 						</ul>
-					) : (
-						<p>
-							Open the DNS settings for {name} and add {what}.
-						</p>
-					)}
+					) : null}
 					{dns.dnsUrl ? (
 						<a
 							href={dns.dnsUrl}
