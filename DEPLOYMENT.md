@@ -246,11 +246,12 @@ Two IAM users in the AWS account are involved:
 | User        | Can do                                                                                      | Credentials                      |
 | ----------- | ------------------------------------------------------------------------------------------- | -------------------------------- |
 | `atto-smtp` | Send mail                                                                                   | `.relay.env`                     |
-| `atto-app`  | `ses:CreateEmailIdentity`, `ses:GetEmailIdentity`, `ses:PutEmailIdentityMailFromAttributes` | `AWS_SES_*` in `.env.production` |
+| `atto-app`  | Create, read and delete identities, and set their MAIL FROM domain                          | `AWS_SES_*` in `.env.production` |
 
 The SMTP password of `atto-smtp` is not its secret access key. It is derived from the secret key
-with the conversion that AWS documents for SMTP credentials. Neither user can delete an identity.
-Another project uses the same AWS account, so do not delete identities there by hand either.
+with the conversion that AWS documents for SMTP credentials. Another project uses the same AWS
+account: the policy of `atto-app` explicitly denies changes to its identities (`rom-app.com` and
+`info@clientreach.ai`). Add any identity that project creates later to that deny list.
 
 ### Records for seefun.dev
 
@@ -264,9 +265,17 @@ so their names and values are not repeated here. Copy them from the Domains page
 | MX    | `bounce`                            | `feedback-smtp.eu-north-1.amazonses.com` | priority 10    |
 | TXT   | `bounce`                            | `v=spf1 include:amazonses.com -all`      |                |
 
-SES checks DNS by itself and can take up to 72 hours to find new records. Until the `bounce`
-records exist, SES uses its own MAIL FROM domain, and mail still passes DMARC through the DKIM
-records.
+SES looks for the records for 72 hours. Once they are published it usually finds them within
+minutes. After 72 hours without them it marks the identity `FAILED` and stops looking for good;
+the app then deletes and recreates the identity the next time it looks at the domain (the Domains
+page, a send, or `mail:relay status`), which restarts the check. The DKIM tokens stay the same, so
+records already published stay valid. A `FAILED` bounce domain is set again the same way. Until the
+`bounce` records exist, SES uses its own MAIL FROM domain, and mail still passes DMARC through the
+DKIM records.
+
+In Cloudflare, add the DKIM records as `CNAME` with the proxy **off** (DNS only). `seefun.dev` has a
+proxied wildcard record, `*.seefun.dev`, so a missing or proxied DKIM record answers with Cloudflare's
+proxy addresses instead of failing, which looks like a record but is not one.
 
 ### Switch on
 

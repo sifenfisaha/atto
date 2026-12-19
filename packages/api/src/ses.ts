@@ -10,7 +10,9 @@ import { z } from "zod";
  * registered with it here. Optional: without it, nothing is registered and
  * sending is not checked.
  *
- * Identities are never deleted: another project shares the AWS account.
+ * An identity is deleted only to restart a DKIM check that SES has given up
+ * on, and is created again at once. Another project shares the AWS account;
+ * the IAM policy denies changes to its identities.
  */
 export type SesConfig = {
 	region: string;
@@ -64,7 +66,7 @@ const THROTTLE_RETRIES = 3;
 
 async function request(
 	ses: SesConfig,
-	method: "GET" | "POST" | "PUT",
+	method: "GET" | "POST" | "PUT" | "DELETE",
 	path: string,
 	body?: unknown,
 ): Promise<unknown> {
@@ -114,10 +116,14 @@ const Identity = z.object({
 		.object({
 			Tokens: z.array(z.string()).nullish(),
 			SigningHostedZone: z.string().nullish(),
+			Status: z.string().nullish(),
 		})
 		.nullish(),
 	MailFromAttributes: z
-		.object({ MailFromDomain: z.string().nullish() })
+		.object({
+			MailFromDomain: z.string().nullish(),
+			MailFromDomainStatus: z.string().nullish(),
+		})
 		.nullish(),
 });
 type Identity = z.infer<typeof Identity>;
@@ -210,10 +216,22 @@ export async function sendingDomain(
 	const cached = readyDomains.get(name);
 	if (cached && Date.now() - cached.at < READY_TTL) return cached.domain;
 
-	const identity =
+	let identity =
 		(await getIdentity(ses, name)) ?? (await createIdentity(ses, name));
+	// SES looks for the DKIM records for 72 hours, then marks the identity
+	// FAILED and never looks again. Creating it again restarts the check. The
+	// DKIM tokens stay the same (seen on 2026-12-19), so the records do too.
+	if (identity.DkimAttributes?.Status === "FAILED") {
+		await request(ses, "DELETE", identityPath(name));
+		identity = await createIdentity(ses, name);
+	}
 	const mailFrom = `bounce.${name}`;
-	if (identity.MailFromAttributes?.MailFromDomain !== mailFrom) {
+	const from = identity.MailFromAttributes;
+	// A FAILED bounce domain is likewise only checked again once it is set again.
+	if (
+		from?.MailFromDomain !== mailFrom ||
+		from?.MailFromDomainStatus === "FAILED"
+	) {
 		// Until the bounce records are published, SES uses its own bounce domain.
 		await request(ses, "PUT", `${identityPath(name)}/mail-from`, {
 			MailFromDomain: mailFrom,
