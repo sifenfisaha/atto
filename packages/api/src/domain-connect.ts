@@ -74,7 +74,7 @@ export const TEMPLATE = {
 	description:
 		"Sets up a domain for email hosted by Atto. Group ownership publishes the TXT record that proves the customer controls the domain. Group mail publishes receiving (MX), sending through Amazon SES (SPF, three DKIM CNAMEs, a bounce subdomain), the DMARC policy and TLS reporting.",
 	variableDescription:
-		"verifytoken: the 32-character hex token Atto shows for the domain; dkim1, dkim2, dkim3: the domain's three Amazon SES DKIM tokens, one DNS label each",
+		"verifytoken: the 32-character hex token Atto shows for the domain; dkim1, dkim2, dkim3: the domain's three Amazon SES DKIM tokens, one DNS label each; sesregion: the Amazon SES region Atto sends through, one DNS label",
 	syncPubKeyDomain: "atto.seefun.dev",
 	syncRedirectDomain: "mail.seefun.dev",
 	records: [
@@ -124,7 +124,7 @@ export const TEMPLATE = {
 			groupId: "mail",
 			type: "MX",
 			host: "bounce",
-			pointsTo: "feedback-smtp.eu-north-1.amazonses.com",
+			pointsTo: "feedback-smtp.%sesregion%.amazonses.com",
 			priority: 10,
 			ttl: 3600,
 			essential: "OnApply",
@@ -246,10 +246,10 @@ function patternOf(record: TemplateRecord, scope: Scope): string {
 
 /**
  * Template variables only ever stand for one lowercase label, such as a token
- * inside a fixed name. A link can therefore never point a record anywhere the
- * template does not already name.
+ * or a region inside a fixed name. A link can therefore never point a record
+ * anywhere the template does not already name.
  */
-const VARIABLE_VALUE = "[a-z0-9]{1,63}";
+const VARIABLE_VALUE = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
