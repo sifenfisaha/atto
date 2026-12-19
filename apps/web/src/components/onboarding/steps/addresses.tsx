@@ -15,7 +15,9 @@ import { Note, StepFrame } from "../frame";
 import { LOCAL_PART, slugLocal } from "../model";
 
 type RowState =
-	{ kind: "idle" } | { kind: "saving" } | { kind: "failed"; message: string };
+	| { kind: "idle" }
+	| { kind: "saving" }
+	| { kind: "failed"; message: string };
 
 const newDraft = (local: string, name: string): AddressDraft => ({
 	id: crypto.randomUUID(),
