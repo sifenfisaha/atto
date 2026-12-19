@@ -17,7 +17,7 @@ import {
 	publicProcedure,
 	workspaceProcedure,
 } from "../index";
-import { assertRate, sendingLimits, sentLastDay } from "../limits";
+import { sendingLimits, sentLastDay } from "../limits";
 import { PRODUCT, planFor } from "../plans";
 import { sendSystemMail } from "../system-mail";
 
@@ -79,42 +79,8 @@ export const workspaceRouter = {
 		}),
 };
 
-/** Public: asking for access and opening an invite link. */
+/** Public: opening an invite link, which fills in the sign-up email. */
 export const accessRouter = {
-	request: publicProcedure
-		.input(
-			z.object({
-				email: z.email().max(254),
-				name: z.string().trim().max(80).optional(),
-				domain: z.string().trim().max(253).optional(),
-				/** Hidden field real people leave empty. */
-				website: z.string().max(200).optional(),
-			}),
-		)
-		.handler(async ({ context, input }) => {
-			// Quietly accept and drop automated submissions.
-			if (input.website) return { ok: true };
-			assertRate(`access:${context.ip ?? "unknown"}`, 5, 60 * 60 * 1000);
-			const [total] = await context.db
-				.select({ value: count() })
-				.from(waitlist);
-			if ((total?.value ?? 0) >= 10_000) {
-				throw new ORPCError("TOO_MANY_REQUESTS", {
-					message: "The waitlist is full for now",
-				});
-			}
-			await context.db
-				.insert(waitlist)
-				.values({
-					id: crypto.randomUUID(),
-					email: input.email.toLowerCase(),
-					name: input.name || null,
-					domain: input.domain?.toLowerCase() || null,
-				})
-				.onConflictDoNothing();
-			return { ok: true };
-		}),
-
 	invite: publicProcedure
 		.input(z.object({ token: z.string().max(100) }))
 		.handler(async ({ context, input }) => {

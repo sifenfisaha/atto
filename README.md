@@ -18,9 +18,13 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
   keeps it encrypted in SQLite, so you only ever sign in to the app.
 - **Workspaces.** Every account has its own workspace holding its domains and addresses, and
   every query is scoped to it, so one customer can never reach another's data.
-- **Invite only.** The first person to sign up sets the service up and becomes its operator.
-  After that, sign-up needs a personal invite link, which the operator creates on the Invites
-  page. The landing page collects access requests.
+- **Open sign-up.** Anyone can create an account. A 6-digit code emailed to the address
+  confirms it, and the account works once the code is entered. The first account sets the
+  service up and becomes its operator. The operator can still send invite links; they only
+  fill in the email.
+- **Guided setup.** A new workspace goes through setup once: domain, ownership record,
+  addresses, DNS records (with help for the customer's DNS host, which the app detects from
+  the domain's nameservers), and a test email both ways.
 - **Sending limits.** Each address and workspace can write to a limited number of people per
   day, lower for a workspace's first week. The operator can suspend a workspace, which stops it
   sending or adding anything while leaving its mail readable.
@@ -28,13 +32,14 @@ Browser ── Next.js app (apps/web) ── oRPC API (packages/api) ── JMAP
   other providers to Amazon SES. SES only accepts mail from a domain it has verified, so the app
   registers each domain with SES, shows SES's DKIM records on the Domains page, and refuses mail
   to other providers from a domain until SES has verified it.
-- **Service email.** Invites and password resets are sent from `no-reply@<operator's domain>`
-  through the service's own mail server, and from there through Amazon SES. The account is
-  created on first use.
+- **Service email.** Sign-up codes, invites and password resets are sent from
+  `no-reply@<operator's domain>` through the service's own mail server, and from there through
+  Amazon SES. The account is created on first use.
 - **Profile pictures.** The account and each address can have a picture. It is cropped and
   resized in the browser, checked on the server, and stored in a Cloudflare R2 bucket.
 - **Domain ownership.** A domain only becomes active on the mail server after its owner
-  publishes a verification record in DNS.
+  publishes a verification record in DNS. Any number of workspaces may claim a name, each with
+  its own record; the first to publish it gets the domain, so a stranger's claim blocks no one.
 
 | Path                  | What it is                                                              |
 | --------------------- | ----------------------------------------------------------------------- |
@@ -70,15 +75,24 @@ curl --url smtp://127.0.0.1:2525 --mail-from someone@example.com \
   --mail-rcpt you@seefun.test --upload-file message.eml
 ```
 
+Sign-up codes are also printed in the dev server's console, so any email address works for a
+test account. A `.test` domain has no DNS, so its ownership record can never be found; to try
+guided setup past that step, mark the claim as proven:
+
+```bash
+bun run dev:verify-domain you@example.com acme.test
+```
+
 Other commands:
 
-| Command               | Does                                                        |
-| --------------------- | ----------------------------------------------------------- |
-| `bun run check`       | Format and lint with Biome                                  |
-| `bun run check-types` | Type-check every package                                    |
-| `bun run build`       | Production build                                            |
-| `bun run mail:down`   | Stop the local mail server (data stays in `.data/stalwart`) |
-| `bun run db:studio`   | Browse the SQLite database                                  |
+| Command                      | Does                                                        |
+| ---------------------------- | ----------------------------------------------------------- |
+| `bun run check`              | Format and lint with Biome                                  |
+| `bun run check-types`        | Type-check every package                                    |
+| `bun run build`              | Production build                                            |
+| `bun test` in `packages/api` | Unit tests (zone files, provider detection)                 |
+| `bun run mail:down`          | Stop the local mail server (data stays in `.data/stalwart`) |
+| `bun run db:studio`          | Browse the SQLite database                                  |
 
 ## Keyboard shortcuts
 
@@ -107,7 +121,6 @@ commands, and what is still open.
 
 - Team members: a workspace has one login today; separate logins per person are not built.
 - Billing and paid plans. Limits per plan live in `packages/api/src/plans.ts`.
-- Email verification for accounts (invites are tied to an email address instead).
 - Server-side sending limits. Limits are enforced by the app, which is the only way to send
   today; they must move to the mail server before mail apps can connect directly.
 - Rich-text composing (messages are sent as plain text), signatures, contact autocomplete.

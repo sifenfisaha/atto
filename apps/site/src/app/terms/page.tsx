@@ -30,18 +30,17 @@ export default function TermsPage() {
 					read and send mail in the browser.
 				</p>
 				<p>
-					{PRODUCT} is in a private beta. Features can change, be added or be
-					removed, and parts of it may not work as intended. Some things a
-					finished email service has are not built yet; the home page lists
-					them.
+					{PRODUCT} is in beta. Features can change, be added or be removed, and
+					parts of it may not work as intended. Some things a finished email
+					service has are not built yet; the home page lists them.
 				</p>
 			</Section>
 
 			<Section title="Your account">
 				<ul>
 					<li>
-						Accounts are by invitation. An invite is for the email address it
-						was sent to and cannot be passed on.
+						Anyone can sign up. We email a code to the address you sign up with,
+						and the account works once you enter it. Use an address you control.
 					</li>
 					<li>
 						You must be at least 16 years old and able to enter into this
@@ -141,9 +140,9 @@ export default function TermsPage() {
 
 			<Section title="Price">
 				<p>
-					{PRODUCT} is free during the private beta. Paid plans will come later.
-					We will announce the prices before they apply, and you will be able to
-					leave before you are charged anything.
+					{PRODUCT} is free during the beta, with no card needed. Paid plans
+					will come later. We will announce the prices before they apply, and
+					you will be able to leave before you are charged anything.
 				</p>
 			</Section>
 

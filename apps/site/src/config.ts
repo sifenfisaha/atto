@@ -8,7 +8,7 @@ export const PRODUCT = "Atto";
 export const SITE_URL =
 	process.env.NEXT_PUBLIC_SITE_URL ?? "https://atto.seefun.dev";
 
-/** The mail app: sign-in, and the API that receives access requests. */
+/** The mail app: sign-up and sign-in. */
 export const APP_URL =
 	process.env.NEXT_PUBLIC_APP_URL ?? "https://mail.seefun.dev";
 
@@ -22,5 +22,5 @@ export const LEGAL = {
 	/** One address for support, privacy requests and abuse reports. */
 	contact: "support@seefun.dev",
 	/** Shown as "Last updated". Change it whenever either page changes. */
-	updated: "17 November 2026",
+	updated: "19 December 2026",
 };
