@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 const TITLE = `${PRODUCT} · Email hosting for your own domain`;
 const DESCRIPTION =
-	"Mailboxes on a domain you already own. Paste a few DNS records, create your addresses, and work from one fast inbox. Private beta, by invitation.";
+	"Mailboxes on a domain you already own. Paste a few DNS records, create your addresses, and work from one fast inbox. Free while in beta.";
 
 /**
  * Includes the link preview shown when the site is shared. The preview

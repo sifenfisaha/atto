@@ -2,7 +2,6 @@ import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 
 import { PRODUCT, Wordmark } from "@/components/brand";
-import { AccessForm } from "@/components/landing/access-form";
 import { HeroStage } from "@/components/landing/hero-stage";
 import { InteractiveGrid } from "@/components/landing/interactive-grid";
 import { Reveal } from "@/components/landing/reveal";
@@ -10,6 +9,9 @@ import { ThemeToggle } from "@/components/landing/theme-toggle";
 import { SiteFooter } from "@/components/site-footer";
 
 import { APP_URL } from "@/config";
+
+/** Where every "Start free" button goes. */
+const SIGN_UP = `${APP_URL}/signup`;
 
 const button =
 	"focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-medium transition-[background-color,opacity,transform] duration-200 active:scale-[0.98]";
@@ -160,10 +162,10 @@ export default function LandingPage() {
 							Log in
 						</a>
 						<a
-							href="#access"
+							href={SIGN_UP}
 							className={`${primary} h-9 px-3.5 text-[13.5px] max-sm:hidden`}
 						>
-							Request access
+							Start free
 						</a>
 					</div>
 				</nav>
@@ -198,8 +200,8 @@ export default function LandingPage() {
 						className="rise mt-7 flex flex-wrap items-center justify-center gap-3"
 						style={{ "--delay": "280ms" } as React.CSSProperties}
 					>
-						<a href="#access" className={primary}>
-							Request access
+						<a href={SIGN_UP} className={primary}>
+							Start free
 							<ArrowRight className="size-4" />
 						</a>
 						<a href="#how" className={outline}>
@@ -222,8 +224,8 @@ export default function LandingPage() {
 							<Heading className="max-w-[16ch]">
 								What a small company needs from its email
 							</Heading>
-							<a href="#access" className={primary}>
-								Request access
+							<a href={SIGN_UP} className={primary}>
+								Start free
 								<ArrowRight className="size-4" />
 							</a>
 						</Reveal>
@@ -304,19 +306,18 @@ export default function LandingPage() {
 				<section id="pricing" className="scroll-mt-24 pb-24 md:pb-32">
 					<div className="mx-auto max-w-[1180px] px-5 md:px-8">
 						<Reveal>
-							<Heading className="max-w-[14ch]">
-								Free during the private beta
-							</Heading>
+							<Heading className="max-w-[14ch]">Free while in beta</Heading>
 							<p className="text-muted-foreground mt-5 max-w-[58ch] text-[16px] leading-relaxed">
-								Every feature is included for the people we invite. Paid plans
-								come later, and we will announce pricing well before it applies.
+								Every feature is included, and you don't need a card to sign up.
+								Paid plans come later, and we will announce pricing well before
+								it applies.
 							</p>
 						</Reveal>
 						<Reveal className="mt-12">
 							<div className="border-border bg-panel grid gap-10 rounded-3xl border p-7 md:grid-cols-[1fr_1.2fr] md:p-12">
 								<div>
 									<p className="text-muted-foreground text-[14px] font-medium">
-										Private beta
+										Beta
 									</p>
 									<p className="mt-4 flex items-baseline gap-2">
 										<span className="text-[56px] leading-none font-medium tracking-[-0.04em]">
@@ -326,8 +327,11 @@ export default function LandingPage() {
 											during the beta
 										</span>
 									</p>
-									<a href="#access" className={`${primary} mt-9`}>
-										Request access
+									<p className="text-muted-foreground mt-3 text-[14px]">
+										No card needed.
+									</p>
+									<a href={SIGN_UP} className={`${primary} mt-8`}>
+										Start free
 									</a>
 								</div>
 								<ul className="grid content-start gap-3.5 text-[14.5px] sm:grid-cols-2">
@@ -377,21 +381,30 @@ export default function LandingPage() {
 					</div>
 				</section>
 
-				{/* Access */}
+				{/* Sign up */}
 				<section id="access" className="scroll-mt-24 px-3 pb-6 md:px-6">
 					<Reveal>
 						<div className="relative mx-auto max-w-[1420px] overflow-hidden rounded-[28px] px-5 py-16 md:py-24">
 							<div aria-hidden className="aurora absolute inset-0" />
 							<div className="relative mx-auto max-w-[540px] text-center">
 								<h2 className="text-[32px] leading-[1.1] font-medium tracking-[-0.03em] text-balance text-[#17171a] md:text-[44px] dark:text-white">
-									Get your invite
+									Your domain, ready for mail today
 								</h2>
 								<p className="mx-auto mt-4 max-w-[44ch] text-[16px] leading-relaxed text-[#17171a]/75 dark:text-white/75">
-									We are onboarding a few domains at a time. Leave your email
-									and we will send an invite when there is a slot.
+									Sign up with your email, add your domain, and setup walks you
+									through every DNS record. Free while in beta, no card needed.
 								</p>
-								<div className="mt-8 rounded-xl shadow-[0_30px_80px_-20px_rgb(0_0_0/0.35)]">
-									<AccessForm />
+								<div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+									<a
+										href={SIGN_UP}
+										className={`${primary} shadow-[0_30px_80px_-20px_rgb(0_0_0/0.35)]`}
+									>
+										Start free
+										<ArrowRight className="size-4" />
+									</a>
+									<a href={`${APP_URL}/login`} className={outline}>
+										Log in
+									</a>
 								</div>
 							</div>
 						</div>

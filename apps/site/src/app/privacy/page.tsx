@@ -41,9 +41,9 @@ export default function PrivacyPage() {
 
 			<Section title="What we store">
 				<p>
-					<strong>If you ask for access.</strong> The email address you enter,
-					and your name and domain if you choose to give them. We use these only
-					to send you an invite.
+					<strong>If you asked for access before sign-up opened.</strong> The
+					email address you entered, and your name and domain if you gave them.
+					We used these only to send you an invite.
 				</p>
 				<p>
 					<strong>Your account.</strong> Your name, your email address, a hashed
@@ -89,8 +89,8 @@ export default function PrivacyPage() {
 						limits, and stopping abuse.
 					</li>
 					<li>
-						To contact you about your account: invites, password resets, and
-						notices about changes to the service or these policies.
+						To contact you about your account: sign-up codes, invites, password
+						resets, and notices about changes to the service or these policies.
 					</li>
 				</ul>
 				<p>
@@ -168,8 +168,8 @@ export default function PrivacyPage() {
 						stay while your account exists.
 					</li>
 					<li>
-						<strong>Access requests</strong> stay until you ask us to remove
-						yours.
+						<strong>Access requests</strong> from before sign-up opened stay
+						until you ask us to remove yours.
 					</li>
 					<li>
 						<strong>Backups</strong> are encrypted and taken every night.
