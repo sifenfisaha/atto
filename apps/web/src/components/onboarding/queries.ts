@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { client } from "@/utils/orpc";
 
-import { quiet } from "./model";
+import { type DomainCheck, quiet } from "./model";
 
 /*
  * The live checks behind the setup. Each one shares a cache entry between the
@@ -16,18 +16,37 @@ const CHECK_MS = 10_000;
 const VERIFY_MS = 8_000;
 const INBOX_MS = 4_000;
 
-/** Every record's live status. `poll` keeps it fresh while a step needs it. */
+/**
+ * What a step waits for in the check. It polls until that is there: the DNS
+ * step until every record resolves and Amazon SES has nothing left to
+ * confirm, the test step until sending is ready.
+ */
+const WAITS_FOR = {
+	records: (check: DomainCheck) =>
+		check.verified && check.sending !== "pending",
+	sending: (check: DomainCheck) => check.sending !== "pending",
+};
+
+/** Every record's live status, polled while a step `watch`es for something. */
 export function useCheck(
 	domainId: string | null,
-	{ enabled = true, poll = false }: { enabled?: boolean; poll?: boolean } = {},
+	{
+		enabled = true,
+		watch,
+	}: { enabled?: boolean; watch?: keyof typeof WAITS_FOR } = {},
 ) {
 	return useQuery({
 		queryKey: ["onboarding", "check", domainId],
 		queryFn: () => quiet(client.domains.check({ id: domainId as string })),
 		enabled: enabled && Boolean(domainId),
 		staleTime: 5_000,
-		refetchInterval: poll ? CHECK_MS : false,
-		refetchOnWindowFocus: poll,
+		refetchInterval: (query) => {
+			const result = query.state.data;
+			if (!watch || (result?.ok && WAITS_FOR[watch](result.data)))
+				return false;
+			return CHECK_MS;
+		},
+		refetchOnWindowFocus: Boolean(watch),
 	});
 }
 

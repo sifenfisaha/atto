@@ -52,9 +52,7 @@ export function TestStep() {
 	const inbox = useInbox(addressId, since);
 	const message = inbox.data?.ok ? inbox.data.data.message : null;
 
-	const check = useCheck(domain?.id ?? null, {
-		poll: domain?.sending === "pending",
-	});
+	const check = useCheck(domain?.id ?? null, { watch: "sending" });
 	const result = check.data?.ok ? check.data.data : undefined;
 	const sending = result?.sending ?? domain?.sending ?? null;
 	const mx = result?.records.find((record) => record.type === "MX");

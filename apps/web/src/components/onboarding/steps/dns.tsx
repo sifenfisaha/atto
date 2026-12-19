@@ -50,7 +50,7 @@ const rowsFor = (
 export function DnsStep() {
 	const { facts, go, back, finishLater, finishing } = useFlow();
 	const domain = facts.domain;
-	const check = useCheck(domain?.id ?? null, { poll: true });
+	const check = useCheck(domain?.id ?? null, { watch: "records" });
 	const [showOptional, setShowOptional] = useState(false);
 	if (!domain) return null;
 
