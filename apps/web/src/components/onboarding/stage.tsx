@@ -1,0 +1,397 @@
+"use client";
+
+import { cn } from "@mail/ui/lib/utils";
+import { Check, Globe, Inbox, ShieldCheck } from "lucide-react";
+import {
+	AnimatePresence,
+	LayoutGroup,
+	motion,
+	useReducedMotion,
+} from "motion/react";
+
+import { ease } from "@/components/motion";
+import { StageCopy, Window } from "@/components/stage";
+import { Avatar } from "@/components/ui";
+
+import { useFlow } from "./flow";
+import { indexOf, parseDomain, recordProgress, type StepId } from "./model";
+import { useCheck } from "./queries";
+
+type Section = "domain" | "addresses" | "records" | "inbox";
+
+const SECTION_FOR: Record<StepId, Section | null> = {
+	domain: "domain",
+	ownership: "domain",
+	addresses: "addresses",
+	dns: "records",
+	test: "inbox",
+	done: null,
+};
+
+function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
+	const name = domain ?? "your domain";
+	switch (step) {
+		case "domain":
+			return {
+				title: "Which domain",
+				accent: "should your mail use?",
+				body: "It stays registered where it is. We look up who runs its DNS, so every next step speaks their language.",
+			};
+		case "ownership":
+			return {
+				title: "First, show us",
+				accent: "it's yours.",
+				body: `One TXT record proves you control ${name}. Nothing about its website or its current mail changes.`,
+			};
+		case "addresses":
+			return {
+				title: "Make the addresses",
+				accent: "before the switch.",
+				body: "Mail that arrives after the switch needs somewhere to land. Creating them first means nothing bounces.",
+			};
+		case "dns":
+			return {
+				title: "Now point its mail",
+				accent: "here.",
+				body: `Change a few records${dnsHost ? ` at ${dnsHost}` : ""}. We check them every few seconds and tick each one off as it appears.`,
+			};
+		case "test":
+			return {
+				title: "One message in,",
+				accent: "one message out.",
+				body: "A real email each way is the only proof that counts.",
+			};
+		case "done":
+			return {
+				title: `${name}'s mail`,
+				accent: "now runs here.",
+				body: "Records keep being checked in the background. The Domains page shows them any time.",
+			};
+	}
+}
+
+/**
+ * The stage beside the setup: a window onto the person's own mail, filled in
+ * as they work. The section the current step is about carries a highlight
+ * that slides between sections.
+ */
+export function OnboardingStage() {
+	const { step, facts, drafts } = useFlow();
+	const domain =
+		facts.domain?.name ?? parseDomain(drafts.domain) ?? null;
+	const dnsHost = facts.domain?.providers.dns?.name ?? null;
+	const copy = copyFor(step, domain, dnsHost);
+	return (
+		<div className="flex min-h-0 flex-1 flex-col">
+			<StageCopy id={step} {...copy} />
+			<div className="mt-auto max-w-[520px] pt-6">
+				<Preview />
+			</div>
+		</div>
+	);
+}
+
+function Preview() {
+	const { step, facts, drafts, live } = useFlow();
+	const reduce = useReducedMotion();
+	const section = SECTION_FOR[step];
+	const typed = parseDomain(drafts.domain);
+	const domain = facts.domain?.name ?? typed;
+	const check = useCheck(facts.domain?.id ?? null, {
+		enabled: indexOf(step) >= indexOf("dns"),
+	});
+	const result = check.data?.ok ? check.data.data : undefined;
+	const progress = recordProgress(result);
+
+	const created = facts.addresses.map((address) => ({
+		key: address.id,
+		email: address.email,
+		name: address.displayName,
+	}));
+	const drafted = domain
+		? drafts.addresses
+				.filter((draft) => draft.local)
+				.map((draft, index) => ({
+					key: `draft-${index}`,
+					email: `${draft.local}@${domain}`,
+					name: draft.name || facts.user.name,
+				}))
+		: [];
+	const people = [...created, ...drafted].slice(0, 3);
+
+	return (
+		<Window
+			className="rise"
+			title={
+				<span className="flex items-center gap-2">
+					<Inbox className="size-3.5" />
+					{domain ?? "Your mail"}
+				</span>
+			}
+		>
+			<LayoutGroup>
+				<div aria-hidden className="flex flex-col gap-1 p-2 select-none">
+					<PreviewSection id="domain" active={section === "domain"}>
+						<div className="flex items-center gap-3">
+							<span className="border-border bg-hover text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border">
+								<Globe className="size-4" />
+							</span>
+							<div className="min-w-0 flex-1">
+								{domain ? (
+									<Pop k={domain}>
+										<p className="truncate text-[14px] font-semibold tracking-tight">
+											{domain}
+										</p>
+									</Pop>
+								) : (
+									<Placeholder className="w-32" />
+								)}
+								<p className="text-muted-foreground truncate text-[12px]">
+									{facts.domain?.providers.dns
+										? `DNS at ${facts.domain.providers.dns.name}`
+										: domain
+											? "Looking up its DNS"
+											: "Your domain goes here"}
+								</p>
+							</div>
+							{facts.domain?.active ? (
+								<Badge tone="success">
+									<ShieldCheck className="size-3" />
+									Verified
+								</Badge>
+							) : facts.domain ? (
+								<Badge tone="neutral">Claimed</Badge>
+							) : null}
+						</div>
+					</PreviewSection>
+
+					<PreviewSection id="addresses" active={section === "addresses"}>
+						<p className="text-muted-foreground mb-2 text-[11.5px] font-medium">
+							Addresses
+						</p>
+						{people.length ? (
+							<ul className="flex flex-col gap-2">
+								<AnimatePresence initial={false} mode="popLayout">
+									{people.map((person) => (
+										<motion.li
+											key={person.key}
+											layout={!reduce}
+											initial={reduce ? false : { opacity: 0, scale: 0.9 }}
+											animate={{ opacity: 1, scale: 1 }}
+											exit={{ opacity: 0 }}
+											transition={{ duration: 0.3, ease }}
+											className="flex items-center gap-2.5"
+										>
+											<Avatar name={person.name} seed={person.email} size={24} />
+											<span className="min-w-0 truncate font-medium">
+												{person.name}
+											</span>
+											<span className="text-muted-foreground ml-auto truncate">
+												{person.email}
+											</span>
+										</motion.li>
+									))}
+								</AnimatePresence>
+							</ul>
+						) : (
+							<div className="flex items-center gap-2.5">
+								<span className="border-border size-6 shrink-0 rounded-full border border-dashed" />
+								<Placeholder className="w-40" />
+							</div>
+						)}
+					</PreviewSection>
+
+					<PreviewSection id="records" active={section === "records"}>
+						<div className="mb-2 flex items-center">
+							<p className="text-muted-foreground text-[11.5px] font-medium">
+								DNS records
+							</p>
+							{progress.total ? (
+								<span className="text-muted-foreground ml-auto text-[11.5px] tabular-nums">
+									{progress.found} of {progress.total} found
+								</span>
+							) : null}
+						</div>
+						{result ? (
+							<div className="flex flex-wrap gap-1.5">
+								{result.records
+									.filter((record) => record.required)
+									.map((record, index) => (
+										<span
+											// biome-ignore lint/suspicious/noArrayIndexKey: records keep their order
+											key={index}
+											className={cn(
+												"inline-flex h-6 items-center gap-1 rounded-md border px-1.5 font-mono text-[11px] font-medium transition-colors duration-500",
+												record.status === "verified"
+													? "border-success/30 bg-success/10 text-success"
+													: "border-border text-muted-foreground border-dashed",
+											)}
+										>
+											{record.status === "verified" ? (
+												<Check className="size-3" strokeWidth={2.75} />
+											) : null}
+											{record.type}
+										</span>
+									))}
+							</div>
+						) : (
+							<div className="flex gap-1.5">
+								{["MX", "TXT", "TXT", "CNAME"].map((type, index) => (
+									<span
+										// biome-ignore lint/suspicious/noArrayIndexKey: placeholders
+										key={index}
+										className="border-border text-subtle inline-flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-[11px]"
+									>
+										{type}
+									</span>
+								))}
+							</div>
+						)}
+					</PreviewSection>
+
+					<PreviewSection id="inbox" active={section === "inbox"}>
+						<p className="text-muted-foreground mb-2 text-[11.5px] font-medium">
+							Inbox
+						</p>
+						<AnimatePresence initial={false} mode="popLayout">
+							{live.arrival ? (
+								<motion.div
+									key="arrival"
+									initial={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
+									animate={{ opacity: 1, y: 0 }}
+									transition={{ duration: 0.45, ease }}
+									className="flex items-center gap-2.5"
+								>
+									<span className="bg-brand size-1.5 shrink-0 rounded-full" />
+									<span className="w-24 shrink-0 truncate font-semibold">
+										{live.arrival.from.name || live.arrival.from.email}
+									</span>
+									<span className="min-w-0 truncate">
+										{live.arrival.subject || "(no subject)"}
+									</span>
+									<span className="text-subtle ml-auto shrink-0 text-[11px]">
+										now
+									</span>
+								</motion.div>
+							) : (
+								<motion.div
+									key="waiting"
+									exit={{ opacity: 0 }}
+									className="text-subtle flex items-center gap-2.5"
+								>
+									<span className="border-border size-1.5 shrink-0 rounded-full border" />
+									{step === "test"
+										? "Waiting for your first message"
+										: "Your first message lands here"}
+								</motion.div>
+							)}
+						</AnimatePresence>
+					</PreviewSection>
+				</div>
+			</LayoutGroup>
+		</Window>
+	);
+}
+
+function PreviewSection({
+	id,
+	active,
+	children,
+}: {
+	id: Section;
+	active: boolean;
+	children: React.ReactNode;
+}) {
+	const reduce = useReducedMotion();
+	return (
+		<div data-section={id} className="relative rounded-lg px-3 py-3">
+			{active ? (
+				<motion.div
+					layoutId="preview-highlight"
+					className="bg-hover ring-brand/40 absolute inset-0 rounded-lg ring-1"
+					transition={
+						reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 36 }
+					}
+				/>
+			) : null}
+			<div
+				className={cn(
+					"relative transition-opacity duration-300",
+					active ? "opacity-100" : "opacity-60",
+				)}
+			>
+				{children}
+			</div>
+		</div>
+	);
+}
+
+/** New values pop in. */
+function Pop({ k, children }: { k: string; children: React.ReactNode }) {
+	const reduce = useReducedMotion();
+	return (
+		<AnimatePresence mode="popLayout" initial={false}>
+			<motion.div
+				key={k}
+				initial={reduce ? false : { opacity: 0, scale: 0.94 }}
+				animate={{ opacity: 1, scale: 1 }}
+				exit={{ opacity: 0 }}
+				transition={{ type: "spring", stiffness: 520, damping: 34 }}
+				className="origin-left"
+			>
+				{children}
+			</motion.div>
+		</AnimatePresence>
+	);
+}
+
+function Placeholder({ className }: { className?: string }) {
+	return (
+		<span
+			className={cn(
+				"border-border block h-4 rounded border border-dashed",
+				className,
+			)}
+		/>
+	);
+}
+
+function Badge({
+	tone,
+	children,
+}: {
+	tone: "success" | "neutral";
+	children: React.ReactNode;
+}) {
+	return (
+		<span
+			className={cn(
+				"inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium",
+				tone === "success"
+					? "bg-success/12 text-success"
+					: "bg-active text-muted-foreground",
+			)}
+		>
+			{children}
+		</span>
+	);
+}
+
+/** On narrow screens: the domain and its state, on the stage's colour. */
+export function OnboardingBand() {
+	const { facts, drafts } = useFlow();
+	const domain = facts.domain?.name ?? parseDomain(drafts.domain);
+	if (!domain) return null;
+	return (
+		<div className="bg-panel/70 text-foreground flex h-9 items-center gap-2 rounded-lg px-3 text-[13px] backdrop-blur-md">
+			<Globe className="text-muted-foreground size-3.5" />
+			<span className="min-w-0 truncate font-medium">{domain}</span>
+			{facts.domain?.active ? (
+				<span className="text-success ml-auto flex items-center gap-1 text-[12px] font-medium">
+					<ShieldCheck className="size-3.5" />
+					Verified
+				</span>
+			) : null}
+		</div>
+	);
+}
