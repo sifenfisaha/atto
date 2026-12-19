@@ -366,7 +366,8 @@ export async function applyCloudflare(
 	let plan = planZone(expected, connected.records);
 	let applied = 0;
 
-	if (routingInTheWay(plan)) {
+	const routingOff = routingInTheWay(plan);
+	if (routingOff) {
 		const elsewhere = routingElsewhere(connected, domainName);
 		if (elsewhere) return elsewhere;
 		const off = await cloudflare.call(
@@ -394,7 +395,7 @@ export async function applyCloudflare(
 				answer,
 				fail(
 					"dns-permission",
-					`This token can read the DNS records of ${connected.zone.name} but cannot change them. Create a token that can edit DNS and paste it here.${applied ? " Email Routing is already off." : ""}`,
+					`This token can read the DNS records of ${connected.zone.name} but cannot change them. Create a token that can edit DNS and paste it here.${routingOff ? " Email Routing is already off." : ""}`,
 				),
 			);
 		else failed.push({ change, message: answer.message });
