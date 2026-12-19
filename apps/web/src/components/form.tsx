@@ -90,6 +90,17 @@ const buttonTones = {
 	ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
 } as const;
 
+/** How a BigButton looks, for a link that has to look like one. */
+export const bigButtonClass = (
+	tone: keyof typeof buttonTones = "primary",
+	className?: string,
+) =>
+	cn(
+		"focus-ring relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-[14.5px] font-medium whitespace-nowrap transition-[background-color,opacity,transform] duration-150 select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+		buttonTones[tone],
+		className,
+	);
+
 /** The landing page's button, at the size these forms use. */
 export function BigButton({
 	tone = "primary",
@@ -108,11 +119,7 @@ export function BigButton({
 			type={type}
 			disabled={disabled || loading}
 			aria-busy={loading || undefined}
-			className={cn(
-				"focus-ring relative inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-4 text-[14.5px] font-medium whitespace-nowrap transition-[background-color,opacity,transform] duration-150 select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-				buttonTones[tone],
-				className,
-			)}
+			className={bigButtonClass(tone, className)}
 			{...props}
 		>
 			{loading ? (
