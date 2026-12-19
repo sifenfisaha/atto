@@ -97,8 +97,8 @@ describe("Cloudflare with a Google Workspace zone", () => {
 			"remove MX alt2.aspmx.l.google.com",
 			"remove MX alt3.aspmx.l.google.com",
 			"remove MX alt4.aspmx.l.google.com",
-			'remove TXT "v=spf1 include:_spf.google.com ~all"',
-			'remove TXT "v=DMARC1; p=none; rua=mailto:dmarc@example.com"',
+			"remove TXT v=spf1 include:_spf.google.com ~all",
+			"remove TXT v=DMARC1; p=none; rua=mailto:dmarc@example.com",
 			"add MX example.com",
 			"add TXT example.com",
 			"add TXT _dmarc.example.com",
@@ -230,7 +230,7 @@ describe("Cloudflare with Email Routing on", () => {
 			["route2.mx.cloudflare.net", true],
 			["route1.mx.cloudflare.net", true],
 			["route3.mx.cloudflare.net", true],
-			['"v=spf1 include:_spf.mx.cloudflare.net ~all"', true],
+			["v=spf1 include:_spf.mx.cloudflare.net ~all", true],
 		]);
 		expect(writes()).toEqual([]);
 	});

@@ -7,6 +7,7 @@ import {
 	type CloudflarePreview,
 	type CloudflareProblem,
 	planZone,
+	servedValue,
 	type ZoneChange,
 	type ZonePlan,
 	type ZoneRecord,
@@ -66,8 +67,8 @@ const recordSchema = z
 			})
 			.nullish(),
 	})
-	.transform(
-		(record): ZoneRecord => ({
+	.transform((record): ZoneRecord => {
+		const found: ZoneRecord = {
 			id: record.id,
 			type: record.type.toUpperCase(),
 			name: record.name.toLowerCase().replace(/\.$/, ""),
@@ -76,8 +77,10 @@ const recordSchema = z
 			locked: Boolean(
 				record.locked || record.meta?.read_only || record.meta?.email_routing,
 			),
-		}),
-	);
+		};
+		// Cloudflare keeps TXT content as quoted strings; show it as DNS serves it.
+		return { ...found, content: servedValue(found) };
+	});
 
 /** Why Cloudflare gave no result: its HTTP status (0 for none) and message. */
 type Refusal = { ok: false; status: number; message: string };

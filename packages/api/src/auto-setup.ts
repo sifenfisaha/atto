@@ -149,7 +149,7 @@ export function planZone(expected: DnsRecord[], zone: ZoneRecord[]): ZonePlan {
  * A zone record's value as DNS serves it. Hosts may keep TXT content as
  * quoted character strings (`"v=spf1 " "-all"`), which DNS joins.
  */
-function servedValue(record: ZoneRecord): string {
+export function servedValue(record: ZoneRecord): string {
 	if (record.type !== "TXT" || !record.content.trim().startsWith('"'))
 		return record.content;
 	return [...record.content.matchAll(/"((?:[^"\\]|\\.)*)"/g)]
