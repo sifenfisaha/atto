@@ -1,4 +1,3 @@
-import { SITE_ORIGINS } from "@mail/api/plans";
 import { appRouter } from "@mail/api/routers/index";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
@@ -29,25 +28,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 	],
 });
 
-/**
- * The marketing site is a separate origin, and its access form posts here
- * from the visitor's browser. Only that one public endpoint is opened up, to
- * the site's own origins, and without cookies.
- */
-function crossSiteHeaders(req: NextRequest): Record<string, string> | null {
-	const origin = req.headers.get("origin");
-	if (!origin || !SITE_ORIGINS.includes(origin)) return null;
-	if (!req.nextUrl.pathname.endsWith("/api/rpc/access/request")) return null;
-	return {
-		"access-control-allow-origin": origin,
-		"access-control-allow-methods": "POST, OPTIONS",
-		"access-control-allow-headers": "content-type",
-		"access-control-max-age": "86400",
-		vary: "Origin",
-	};
-}
-
-async function route(req: NextRequest) {
+async function handleRequest(req: NextRequest) {
 	const rpcResult = await rpcHandler.handle(req, {
 		prefix: "/api/rpc",
 		context: await createContext(req),
@@ -61,24 +42,6 @@ async function route(req: NextRequest) {
 	if (apiResult.response) return apiResult.response;
 
 	return new Response("Not found", { status: 404 });
-}
-
-async function handleRequest(req: NextRequest) {
-	const response = await route(req);
-	const extra = crossSiteHeaders(req);
-	if (!extra) return response;
-	const headers = new Headers(response.headers);
-	for (const [key, value] of Object.entries(extra)) headers.set(key, value);
-	return new Response(response.body, { status: response.status, headers });
-}
-
-/** Answers the browser's preflight check before a cross-site access request. */
-export function OPTIONS(req: NextRequest) {
-	const extra = crossSiteHeaders(req);
-	return new Response(null, {
-		status: extra ? 204 : 403,
-		headers: extra ?? {},
-	});
 }
 
 export const GET = handleRequest;

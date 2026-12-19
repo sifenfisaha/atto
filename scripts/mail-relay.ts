@@ -150,11 +150,13 @@ async function sesReadiness(): Promise<Readiness[] | null> {
 		const required = sending.ready
 			? []
 			: sending.records.filter((record) => record.required);
-		const statuses = await checkRecords(required);
+		const checks = await checkRecords(required);
 		result.push({
 			name,
 			ready: sending.ready,
-			missing: required.filter((_, index) => statuses[index] !== "verified"),
+			missing: required.filter(
+				(_, index) => checks[index]?.status !== "verified",
+			),
 		});
 	}
 	return result;

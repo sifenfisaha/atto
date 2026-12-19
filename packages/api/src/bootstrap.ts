@@ -38,6 +38,8 @@ export async function ensureWorkspaces(db: Database, mail: MailConfig) {
 			id: workspaceId,
 			name: `${first.name} workspace`,
 			plan: "internal",
+			// It predates guided setup and is already in use.
+			onboardedAt: new Date(),
 		});
 		await db
 			.insert(workspaceMember)

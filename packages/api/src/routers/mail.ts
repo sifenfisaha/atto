@@ -1,4 +1,3 @@
-import { listDomains } from "@mail/jmap/admin";
 import {
 	createFolder,
 	deleteFolder,
@@ -9,17 +8,12 @@ import {
 	listThreads,
 	renameFolder,
 	saveDraft,
-	sendEmail,
 	updateThreads,
 } from "@mail/jmap/mail";
-import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
-import type { MailConfig } from "../context";
 import { protectedProcedure, workspaceProcedure } from "../index";
-import { assertCanSend, recordSend } from "../limits";
-import { adminClient, findWorkspaceMailbox, mailClient } from "../mail";
-import { sendingDomain } from "../ses";
+import { findWorkspaceMailbox, mailClient, sendFromWorkspace } from "../mail";
 
 const address = z.object({ name: z.string().nullable(), email: z.email() });
 
@@ -39,38 +33,6 @@ const outgoing = z.object({
 		.optional(),
 	draftId: z.string().optional(),
 });
-
-const domainOf = (email: string) =>
-	email.slice(email.lastIndexOf("@") + 1).toLowerCase();
-
-/**
- * Mail to other providers leaves through Amazon SES, which rejects a sender
- * whose domain it has not verified. Refuse here, with a reason, instead of
- * leaving the sender a bounce. Mail between domains on the mail server stays
- * local and is never refused.
- */
-async function assertCanReachOutside(
-	mail: MailConfig,
-	from: string,
-	recipients: string[],
-) {
-	if (!mail.ses) return;
-	const local = new Set(
-		(await listDomains(adminClient(mail))).map((d) => d.name),
-	);
-	if (recipients.every((email) => local.has(domainOf(email)))) return;
-	const name = domainOf(from);
-	try {
-		if ((await sendingDomain(mail.ses, name)).ready) return;
-	} catch (error) {
-		// SES's API being unavailable says nothing about sending: let it through.
-		console.error(`Amazon SES lookup for ${name} failed`, error);
-		return;
-	}
-	throw new ORPCError("PRECONDITION_FAILED", {
-		message: `${name} can't send to other providers yet. Add its DKIM records on the Domains page. Sending starts once Amazon SES has found them.`,
-	});
-}
 
 const client = (
 	context: Parameters<typeof mailClient>[0] & {
@@ -129,18 +91,11 @@ export const mailRouter = {
 				context.workspace.id,
 				mailboxId,
 			);
-			const recipients =
-				email.to.length + (email.cc?.length ?? 0) + (email.bcc?.length ?? 0);
-			await assertCanSend(context.db, context.workspace, mailboxId, recipients);
-			await assertCanReachOutside(
-				context.mail,
-				email.from ?? sender.email,
-				[...email.to, ...(email.cc ?? []), ...(email.bcc ?? [])].map(
-					(recipient) => recipient.email,
-				),
+			const id = await sendFromWorkspace(
+				{ ...context, userId: context.session.user.id },
+				sender,
+				email,
 			);
-			const id = await sendEmail(await client(context, mailboxId), email);
-			await recordSend(context.db, context.workspace.id, mailboxId, recipients);
 			return { id };
 		}),
 

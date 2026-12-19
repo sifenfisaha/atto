@@ -51,9 +51,8 @@ bun run deploy:site        # build, upload, switch /var/www/atto-site/current to
 
 - **Addresses** are fixed at build time in `apps/site/src/config.ts`: the site's own address and
   the mail app's. Change them there when a domain changes, then redeploy both apps.
-- **The access form** posts from the visitor's browser to the mail app
-  (`/api/rpc/access/request`). The mail app allows that one endpoint from the origins listed in
-  `SITE_ORIGINS` in `packages/api/src/plans.ts`; nothing else is reachable cross-site.
+- **"Start free"** links to the mail app's `/signup`. The site sends nothing to the mail app
+  itself, and the mail app accepts no requests from other sites.
 - **The mail app's root** has no page: signed-in people are sent to their inbox, everyone else to
   sign-in. The app asks search engines not to index it; the site is the page meant to be found.
 - **Roll back** by pointing `current` at an older folder in `/var/www/atto-site/releases`.
@@ -307,7 +306,8 @@ proxy addresses instead of failing, which looks like a record but is not one.
 `mail:relay on` checks every domain on the mail server with SES first. If any domain is not
 ready, it lists the records that domain is missing and does not switch. `--force` switches
 anyway. The app still refuses mail to other providers from a domain that is not ready, but it
-does not check invites and password resets: if `seefun.dev` is not ready, those bounce.
+does not check sign-up codes, invites and password resets: if `seefun.dev` is not ready, those
+bounce, and nobody new can sign up.
 
 The switch also changes DKIM signing. Stalwart signs each message twice (Ed25519 and RSA) when it
 is submitted, and SES refuses a message with more than one `DKIM-Signature` header
@@ -315,9 +315,16 @@ is submitted, and SES refuses a message with more than one `DKIM-Signature` head
 signs with the sender's domain through the DKIM records above. Stalwart reads both changes only
 after a settings reload, which the switch triggers. `mail:relay status` shows which one signs.
 
+Because Stalwart does not sign while SES relays, the app leaves the mail server's own DKIM `TXT`
+records out of the Domains page, guided setup and the downloadable zone file whenever `AWS_SES_*`
+is set. Customers publish only SES's DKIM records.
+
 `bun run mail:relay off` goes back to delivering directly on port 25, which Hetzner unblocked for
 this server on 2026-11-17, and turns Stalwart's own signing back on. Use it only as a fallback: the
-server's IP has no sending history.
+server's IP has no sending history. Turning the relay off makes the mail server's DKIM `TXT` records
+necessary again, for every domain. Remove `AWS_SES_*` from `.env.production` and run
+`bun run deploy:env` so the Domains page lists them again, and have each domain publish them;
+until it does, its mail fails DKIM.
 
 Tested on 2026-12-14 against the development mail server with the real `atto-smtp` login: mail
 relayed to SES's mailbox simulator was accepted, after the double DKIM signature had first been

@@ -6,8 +6,19 @@ import { Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/auth-shell";
-import { Button, Field, Input } from "@/components/ui";
+import { InboxStage } from "@/components/auth-stages";
+import { BigButton, FormError, PasswordField } from "@/components/form";
 import { authClient } from "@/lib/auth-client";
+
+const MIN_PASSWORD = 10;
+
+const stage = (
+	<InboxStage
+		title="A fresh password."
+		accent="Same inbox."
+		body="Choosing a new password signs out every other device."
+	/>
+);
 
 function ResetPassword() {
 	const router = useRouter();
@@ -20,13 +31,15 @@ function ResetPassword() {
 	if (!token || params.get("error")) {
 		return (
 			<AuthShell
+				stage={stage}
 				title="This link has expired"
 				subtitle="Reset links work once, for one hour. Ask for a new one to continue."
 			>
-				<Link href="/forgot-password">
-					<Button variant="primary" className="h-9 w-full">
-						Send a new link
-					</Button>
+				<Link
+					href="/forgot-password"
+					className="focus-ring bg-primary text-primary-foreground inline-flex h-11 w-full items-center justify-center rounded-lg text-[14.5px] font-medium hover:opacity-88"
+				>
+					Send a new link
 				</Link>
 			</AuthShell>
 		);
@@ -56,34 +69,25 @@ function ResetPassword() {
 
 	return (
 		<AuthShell
+			stage={stage}
 			title="Choose a new password"
 			subtitle="You will be signed out everywhere else."
 		>
-			<form onSubmit={submit} className="flex flex-col gap-4">
-				<Field
+			<form onSubmit={submit} className="flex flex-col gap-5">
+				<PasswordField
 					label="New password"
-					hint="At least 10 characters."
-					error={error}
-				>
-					<Input
-						required
-						autoFocus
-						type="password"
-						minLength={10}
-						autoComplete="new-password"
-						value={password}
-						onChange={(event) => setPassword(event.target.value)}
-						className="h-9"
-					/>
-				</Field>
-				<Button
-					type="submit"
-					variant="primary"
-					loading={pending}
-					className="mt-1 h-9"
-				>
+					required
+					autoFocus
+					minLength={MIN_PASSWORD}
+					autoComplete="new-password"
+					value={password}
+					onChange={(event) => setPassword(event.target.value)}
+					hint={`At least ${MIN_PASSWORD} characters.`}
+				/>
+				<FormError>{error}</FormError>
+				<BigButton type="submit" loading={pending}>
 					Change password
-				</Button>
+				</BigButton>
 			</form>
 		</AuthShell>
 	);

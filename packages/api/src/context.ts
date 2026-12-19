@@ -20,8 +20,6 @@ export type Context = {
 	session: Session | null;
 	db: Database;
 	mail: MailConfig;
-	/** Address of the caller, for rate limiting public endpoints. */
-	ip: string | null;
 };
 
 /** The environment values the mail configuration is built from. */
