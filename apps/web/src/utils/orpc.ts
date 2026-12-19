@@ -13,6 +13,8 @@ export function createQueryClient() {
 	return new QueryClient({
 		queryCache: new QueryCache({
 			onError: (error, query) => {
+				// A query that shows its own failure in place asks not to be toasted.
+				if (query.meta?.quiet) return;
 				toast.error(`Error: ${error.message}`, {
 					action: {
 						label: "retry",

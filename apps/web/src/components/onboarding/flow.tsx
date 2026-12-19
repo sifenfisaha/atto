@@ -87,14 +87,18 @@ const STEP_VIEWS: Record<StepId, () => React.ReactNode> = {
 export function OnboardingFlow() {
 	const params = useSearchParams();
 	const domainParam = params.get("domain");
-	const state = useQuery(orpc.onboarding.state.queryOptions());
+	// A failed load shows in place (LoadFailed below), not also as a toast.
+	const meta = { quiet: true };
+	const state = useQuery(orpc.onboarding.state.queryOptions({ meta }));
 	// The Domains page can open the setup for a domain other than the first.
 	const other = Boolean(
 		domainParam && state.data && state.data.domain?.id !== domainParam,
 	);
-	const domains = useQuery(orpc.domains.list.queryOptions({ enabled: other }));
+	const domains = useQuery(
+		orpc.domains.list.queryOptions({ enabled: other, meta }),
+	);
 	const addresses = useQuery(
-		orpc.addresses.list.queryOptions({ enabled: other }),
+		orpc.addresses.list.queryOptions({ enabled: other, meta }),
 	);
 
 	if (state.isError || (other && (domains.isError || addresses.isError))) {
