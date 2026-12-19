@@ -1,8 +1,9 @@
 "use client";
 
 import { cn } from "@mail/ui/lib/utils";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useState } from "react";
+import { useReducedMotion } from "./motion";
 
 export const CODE_LENGTH = 6;
 

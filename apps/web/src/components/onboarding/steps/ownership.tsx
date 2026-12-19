@@ -1,12 +1,12 @@
 "use client";
 
 import { ArrowRight, ArrowUpRight, CircleAlert, RotateCw } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { RecordList } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 
 import { useFlow } from "../flow";
 import { Note, StepFrame } from "../frame";
@@ -94,7 +94,11 @@ export function OwnershipStep() {
 						what="this TXT record"
 					/>
 					{conflict ? (
-						<Note tone="warning" icon={<CircleAlert />} title="This domain is taken">
+						<Note
+							tone="warning"
+							icon={<CircleAlert />}
+							title="This domain is taken"
+						>
 							{result.message}
 						</Note>
 					) : (
@@ -185,8 +189,19 @@ export function Watching({
 			role="status"
 			className="text-muted-foreground flex items-center gap-3 px-1 text-[13.5px]"
 		>
-			<svg viewBox="0 0 20 20" className="size-5 shrink-0 -rotate-90" aria-hidden>
-				<circle cx="10" cy="10" r="8" className="stroke-active" strokeWidth="2" fill="none" />
+			<svg
+				viewBox="0 0 20 20"
+				className="size-5 shrink-0 -rotate-90"
+				aria-hidden
+			>
+				<circle
+					cx="10"
+					cy="10"
+					r="8"
+					className="stroke-active"
+					strokeWidth="2"
+					fill="none"
+				/>
 				{reduce ? null : (
 					<motion.circle
 						key={updatedAt}

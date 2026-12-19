@@ -12,11 +12,11 @@ import {
 	Sun,
 	Waypoints,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 
-import { ease } from "./motion";
+import { ease, useReducedMotion } from "./motion";
 
 /**
  * The setup steps, each with the chip colour the landing page's product tour

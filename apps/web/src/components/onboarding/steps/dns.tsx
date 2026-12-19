@@ -12,12 +12,12 @@ import {
 	RotateCw,
 	Send,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useState } from "react";
 
 import { RecordList, type RecordRowData } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
@@ -76,7 +76,11 @@ export function DnsStep() {
 
 	return (
 		<StepFrame
-			title={all ? "Every record is in place" : `Switch ${unbroken(domain.name)}'s mail to Atto`}
+			title={
+				all
+					? "Every record is in place"
+					: `Switch ${unbroken(domain.name)}'s mail to Atto`
+			}
 			description={
 				all
 					? "Mail for your domain now comes here. One last thing: try it."
@@ -128,7 +132,9 @@ export function DnsStep() {
 				/>
 			)}
 
-			{stale.length ? <StaleRecords records={stale} providers={domain.providers} /> : null}
+			{stale.length ? (
+				<StaleRecords records={stale} providers={domain.providers} />
+			) : null}
 
 			{mail && !mail.here && mail.tips.length ? (
 				<Note
@@ -174,8 +180,8 @@ export function DnsStep() {
 					{showOptional ? (
 						<div className="mt-2">
 							<p className="text-muted-foreground mb-2.5 text-[13px]">
-								Not needed for mail to work. They turn on reports about
-								delivery problems.
+								Not needed for mail to work. They turn on reports about delivery
+								problems.
 							</p>
 							<RecordList
 								records={rowsFor(optional, domain.providers)}
@@ -251,7 +257,9 @@ function Progress({
 							initial={false}
 							animate={{ scaleX: record.status === "verified" ? 1 : 0 }}
 							transition={
-								reduce ? { duration: 0 } : { duration: 0.6, ease, delay: index * 0.05 }
+								reduce
+									? { duration: 0 }
+									: { duration: 0.6, ease, delay: index * 0.05 }
 							}
 						/>
 					</span>
@@ -349,7 +357,9 @@ function ImportCard({
 					<li className="flex gap-3">
 						<Num n={3} />
 						<ul className="text-muted-foreground flex min-w-0 flex-1 flex-col gap-1">
-							{note ? <li className="text-foreground font-medium">{note}</li> : null}
+							{note ? (
+								<li className="text-foreground font-medium">{note}</li>
+							) : null}
 							{tips.map((tip) => (
 								<li key={tip}>{tip}</li>
 							))}
@@ -384,8 +394,8 @@ function StaleRecords({
 			title={`Remove ${records.length === 1 ? "this old record" : "these old records"}`}
 		>
 			<p>
-				They sit where the new records go and would send mail elsewhere.
-				Delete them, or change their values to the ones below.
+				They sit where the new records go and would send mail elsewhere. Delete
+				them, or change their values to the ones below.
 			</p>
 			<ul className="mt-2.5 flex flex-col gap-1.5">
 				{records.flatMap((record) =>
@@ -417,8 +427,8 @@ function Sending({ state }: { state: DomainCheck["sending"] }) {
 		</Note>
 	) : (
 		<Note icon={<Hourglass />} title="Sending turns on by itself">
-			Amazon SES is checking your DKIM records. That usually takes a few
-			minutes after they appear, at most 72 hours.
+			Amazon SES is checking your DKIM records. That usually takes a few minutes
+			after they appear, at most 72 hours.
 		</Note>
 	);
 }

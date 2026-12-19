@@ -2,9 +2,10 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { Check, Copy, Loader2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useReducedMotion } from "./motion";
 
 export type RecordStatus = "verified" | "mismatch" | "missing" | "unknown";
 

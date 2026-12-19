@@ -2,11 +2,11 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { ArrowRight, Check, Info, Plus, X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { BigButton, controlClass, FormError } from "@/components/form";
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 import { Avatar } from "@/components/ui";
 import { client } from "@/utils/orpc";
 
@@ -15,9 +15,7 @@ import { Note, StepFrame } from "../frame";
 import { LOCAL_PART, slugLocal } from "../model";
 
 type RowState =
-	| { kind: "idle" }
-	| { kind: "saving" }
-	| { kind: "failed"; message: string };
+	{ kind: "idle" } | { kind: "saving" } | { kind: "failed"; message: string };
 
 const newDraft = (local: string, name: string): AddressDraft => ({
 	id: crypto.randomUUID(),
@@ -31,9 +29,10 @@ export function AddressesStep() {
 	const domain = facts.domain;
 	const rows = drafts.addresses;
 	const [states, setStates] = useState<Record<string, RowState>>({});
-	const [problem, setProblem] = useState<{ title: string; body: string } | null>(
-		null,
-	);
+	const [problem, setProblem] = useState<{
+		title: string;
+		body: string;
+	} | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [checked, setChecked] = useState(false);
 
@@ -56,7 +55,10 @@ export function AddressesStep() {
 		setDrafts((current) => ({
 			...current,
 			addresses: [
-				newDraft(first && LOCAL_PART.test(first) ? first : "hello", facts.user.name),
+				newDraft(
+					first && LOCAL_PART.test(first) ? first : "hello",
+					facts.user.name,
+				),
 			],
 		}));
 	}, [rows.length, facts.addresses.length, first, facts.user.name, setDrafts]);
@@ -158,7 +160,8 @@ export function AddressesStep() {
 			title="Create your addresses"
 			description={
 				<>
-					Mail for <span className="text-foreground font-medium">{domain.name}</span>{" "}
+					Mail for{" "}
+					<span className="text-foreground font-medium">{domain.name}</span>{" "}
 					lands in these. Each one gets its own inbox; you can add more and
 					aliases later.
 				</>
@@ -192,7 +195,9 @@ export function AddressesStep() {
 					>
 						<Avatar name={address.displayName} seed={address.email} size={28} />
 						<div className="min-w-0 flex-1">
-							<p className="truncate text-[14px] font-medium">{address.email}</p>
+							<p className="truncate text-[14px] font-medium">
+								{address.email}
+							</p>
 							<p className="text-muted-foreground truncate text-[12.5px]">
 								{address.displayName}
 							</p>
@@ -207,8 +212,7 @@ export function AddressesStep() {
 					{rows.map((row, index) => {
 						const state = states[row.id] ?? { kind: "idle" };
 						const issue = checked ? problemFor(row) : null;
-						const message =
-							state.kind === "failed" ? state.message : issue;
+						const message = state.kind === "failed" ? state.message : issue;
 						return (
 							<motion.li
 								key={row.id}
@@ -230,7 +234,7 @@ export function AddressesStep() {
 											<div
 												className={cn(
 													controlClass,
-													"flex items-center gap-0 px-0 focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_18%,transparent)]",
+													"focus-within:border-ring flex items-center gap-0 px-0 focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_18%,transparent)]",
 													message && "border-destructive",
 												)}
 											>

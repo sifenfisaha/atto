@@ -2,9 +2,9 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { Check, Inbox, Mail, UserRound } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 
-import { ease } from "./motion";
+import { ease, useReducedMotion } from "./motion";
 import { SETUP_STEPS, StageCopy, StepGlyph, Window } from "./stage";
 
 const PATH_NOTES: Record<(typeof SETUP_STEPS)[number]["id"], string> = {
@@ -39,7 +39,9 @@ export function PathStage({ stage }: { stage: "account" | "code" }) {
 				initial="hidden"
 				animate="visible"
 				variants={{
-					visible: { transition: { staggerChildren: 0.06, delayChildren: 0.2 } },
+					visible: {
+						transition: { staggerChildren: 0.06, delayChildren: 0.2 },
+					},
 				}}
 				className="mt-auto grid max-w-[460px] gap-1.5"
 				aria-label="What setup involves"
@@ -57,7 +59,9 @@ export function PathStage({ stage }: { stage: "account" | "code" }) {
 							)}
 						</span>
 					}
-					title={stage === "code" ? "Confirm your email" : "Create your account"}
+					title={
+						stage === "code" ? "Confirm your email" : "Create your account"
+					}
 					note={
 						stage === "code"
 							? "Enter the 6-digit code we sent."
@@ -111,7 +115,11 @@ function PathRow({
 					? undefined
 					: {
 							hidden: { opacity: 0, y: 10 },
-							visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease } },
+							visible: {
+								opacity: 1,
+								y: 0,
+								transition: { duration: 0.4, ease },
+							},
 						}
 			}
 			aria-current={current ? "step" : undefined}

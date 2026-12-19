@@ -2,14 +2,9 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { Check, Globe, Inbox, ShieldCheck } from "lucide-react";
-import {
-	AnimatePresence,
-	LayoutGroup,
-	motion,
-	useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 import { StageCopy, Window } from "@/components/stage";
 import { Avatar } from "@/components/ui";
 
@@ -77,8 +72,7 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
  */
 export function OnboardingStage() {
 	const { step, facts, drafts } = useFlow();
-	const domain =
-		facts.domain?.name ?? parseDomain(drafts.domain) ?? null;
+	const domain = facts.domain?.name ?? parseDomain(drafts.domain) ?? null;
 	const dnsHost = facts.domain?.providers.dns?.name ?? null;
 	const copy = copyFor(step, domain, dnsHost);
 	return (
@@ -182,7 +176,11 @@ function Preview() {
 											transition={{ duration: 0.3, ease }}
 											className="flex items-center gap-2.5"
 										>
-											<Avatar name={person.name} seed={person.email} size={24} />
+											<Avatar
+												name={person.name}
+												seed={person.email}
+												size={24}
+											/>
 											<span className="min-w-0 truncate font-medium">
 												{person.name}
 											</span>
@@ -310,7 +308,9 @@ function PreviewSection({
 					layoutId="preview-highlight"
 					className="bg-hover ring-brand/40 absolute inset-0 rounded-lg ring-1"
 					transition={
-						reduce ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 36 }
+						reduce
+							? { duration: 0 }
+							: { type: "spring", stiffness: 380, damping: 36 }
 					}
 				/>
 			) : null}

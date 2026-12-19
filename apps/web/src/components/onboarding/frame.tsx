@@ -2,11 +2,16 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { ArrowLeft } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 
 import { FormHeading } from "@/components/auth-shell";
 import { BigButton } from "@/components/form";
-import { ease, riseIn, staggerList } from "@/components/motion";
+import {
+	ease,
+	riseIn,
+	staggerList,
+	useReducedMotion,
+} from "@/components/motion";
 import { SETUP_STEPS, StepGlyph } from "@/components/stage";
 
 import { indexOf, type StepId } from "./model";
@@ -93,7 +98,9 @@ export function StepProgress({ step }: { step: StepId }) {
 			<div className="flex items-center gap-2 text-[13px]">
 				{done || !current ? null : <StepGlyph step={current} />}
 				<span className="font-medium tabular-nums">
-					{done ? "All steps done" : `Step ${index + 1} of ${SETUP_STEPS.length}`}
+					{done
+						? "All steps done"
+						: `Step ${index + 1} of ${SETUP_STEPS.length}`}
 				</span>
 				{done || !current ? null : (
 					<span className="text-muted-foreground">· {current.label}</span>

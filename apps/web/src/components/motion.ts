@@ -1,4 +1,24 @@
 import type { Transition, Variants } from "motion/react";
+import { useSyncExternalStore } from "react";
+
+const REDUCE = "(prefers-reduced-motion: reduce)";
+
+/**
+ * Whether the person asked for less motion. Unlike motion's own hook it is
+ * false while hydrating, so server and client render the same first frame,
+ * then it switches once the page is live.
+ */
+export function useReducedMotion() {
+	return useSyncExternalStore(
+		(onChange) => {
+			const query = window.matchMedia(REDUCE);
+			query.addEventListener("change", onChange);
+			return () => query.removeEventListener("change", onChange);
+		},
+		() => window.matchMedia(REDUCE).matches,
+		() => false,
+	);
+}
 
 /** The main ease: quick to start, long soft landing. */
 export const ease = [0.16, 1, 0.3, 1] as const;

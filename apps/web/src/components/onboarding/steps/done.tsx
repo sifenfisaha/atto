@@ -3,12 +3,12 @@
 import { cn } from "@mail/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Check, Clock } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
 import { BigButton, FormError } from "@/components/form";
-import { riseIn, staggerList } from "@/components/motion";
+import { riseIn, staggerList, useReducedMotion } from "@/components/motion";
 import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
@@ -28,7 +28,9 @@ export function DoneStep() {
 
 	// Reaching this step is finishing setup. `complete` keeps the first time,
 	// so running it again on a revisit changes nothing.
-	const complete = useMutation({ mutationFn: () => client.onboarding.complete() });
+	const complete = useMutation({
+		mutationFn: () => client.onboarding.complete(),
+	});
 	const started = useRef(false);
 	useEffect(() => {
 		if (started.current) return;

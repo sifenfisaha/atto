@@ -2,8 +2,9 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { CircleAlert, Eye, EyeOff, Loader2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useId, useState } from "react";
+import { useReducedMotion } from "./motion";
 
 /*
  * Controls for the sign-up and setup forms. They are larger than the app's

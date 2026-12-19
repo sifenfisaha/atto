@@ -56,7 +56,7 @@ export function SplitShell({
 						>
 							<Wordmark className="text-[15px]" />
 						</a>
-						<div className="ml-auto flex items-center gap-1 [&_button]:text-stage-ink/75 [&_a]:text-stage-ink/75">
+						<div className="[&_button]:text-stage-ink/75 [&_a]:text-stage-ink/75 ml-auto flex items-center gap-1">
 							{actions}
 							<ThemeToggle />
 						</div>
@@ -136,7 +136,10 @@ export function AuthShell({
 }) {
 	return (
 		<SplitShell stage={stage}>
-			<div className="rise" style={{ "--delay": "60ms" } as React.CSSProperties}>
+			<div
+				className="rise"
+				style={{ "--delay": "60ms" } as React.CSSProperties}
+			>
 				<FormHeading title={title} description={subtitle} />
 				{children}
 				{footer ? (

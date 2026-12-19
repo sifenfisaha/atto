@@ -2,12 +2,19 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowRight, Check, CircleAlert, Globe, Mail, Server } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+	ArrowRight,
+	Check,
+	CircleAlert,
+	Globe,
+	Mail,
+	Server,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { BigButton, controlClass, FormError } from "@/components/form";
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
@@ -105,7 +112,10 @@ function ChooseDomain() {
 						className={cn(controlClass, "pl-10 text-[16px]")}
 					/>
 				</div>
-				<p id="domain-help" className="text-muted-foreground min-h-5 text-[13px]">
+				<p
+					id="domain-help"
+					className="text-muted-foreground min-h-5 text-[13px]"
+				>
 					{invalid
 						? "That doesn't look like a domain. Try something like acme.com."
 						: cleaned
@@ -140,7 +150,9 @@ function ChooseDomain() {
 											: null
 									}
 									detail={
-										result && !result.providers.dns && result.providers.nameservers.length
+										result &&
+										!result.providers.dns &&
+										result.providers.nameservers.length
 											? "We don't have a guide for this host, so you'll get the records to add by hand."
 											: null
 									}
@@ -167,9 +179,7 @@ function ChooseDomain() {
 									}
 								/>
 								<Fact
-									icon={
-										taken ? <CircleAlert /> : <Check strokeWidth={2.5} />
-									}
+									icon={taken ? <CircleAlert /> : <Check strokeWidth={2.5} />}
 									tone={taken ? "danger" : result ? "success" : "neutral"}
 									loading={looking && !result}
 									label="Availability"
@@ -196,9 +206,7 @@ function ChooseDomain() {
 				</AnimatePresence>
 			</div>
 
-			<FormError>
-				{create.error ? create.error.message : null}
-			</FormError>
+			<FormError>{create.error ? create.error.message : null}</FormError>
 		</StepFrame>
 	);
 }

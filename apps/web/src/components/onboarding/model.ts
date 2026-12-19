@@ -125,8 +125,7 @@ export function parseDomain(input: string) {
 }
 
 export type Quiet<T> =
-	| { ok: true; data: T }
-	| { ok: false; message: string; code: string | null };
+	{ ok: true; data: T } | { ok: false; message: string; code: string | null };
 
 /**
  * Polls report "not yet" as data, and a failed poll shows inline instead of
@@ -138,8 +137,7 @@ export async function quiet<T>(call: Promise<T>): Promise<Quiet<T>> {
 	} catch (error) {
 		return {
 			ok: false,
-			message:
-				error instanceof Error ? error.message : "Something went wrong.",
+			message: error instanceof Error ? error.message : "Something went wrong.",
 			code:
 				typeof error === "object" && error && "code" in error
 					? String((error as { code: unknown }).code)

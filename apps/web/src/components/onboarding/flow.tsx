@@ -2,14 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, RotateCw } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, use, useEffect, useState } from "react";
 
 import { SplitShell } from "@/components/auth-shell";
 import { BigButton } from "@/components/form";
-import { fadeVariants, stepVariants } from "@/components/motion";
+import {
+	fadeVariants,
+	stepVariants,
+	useReducedMotion,
+} from "@/components/motion";
 import { Spinner } from "@/components/ui";
 import { authClient } from "@/lib/auth-client";
 import { client, orpc } from "@/utils/orpc";

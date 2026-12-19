@@ -3,12 +3,12 @@
 import { cn } from "@mail/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight, Check, Inbox, Mail, Send } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { CopyValue } from "@/components/dns-records";
 import { BigButton, controlClass } from "@/components/form";
-import { ease } from "@/components/motion";
+import { ease, useReducedMotion } from "@/components/motion";
 import { Avatar } from "@/components/ui";
 import { client } from "@/utils/orpc";
 
@@ -67,7 +67,8 @@ export function TestStep() {
 	const send = useMutation({
 		mutationFn: (input: { addressId: string; to: string }) =>
 			client.onboarding.sendTest(input),
-		onSuccess: (_, input) => setLive((current) => ({ ...current, sentTo: input.to })),
+		onSuccess: (_, input) =>
+			setLive((current) => ({ ...current, sentTo: input.to })),
 	});
 
 	useEffect(() => {
@@ -101,7 +102,10 @@ export function TestStep() {
 							Finish later
 						</BigButton>
 					)}
-					<BigButton type="submit" tone={both || received ? "primary" : "secondary"}>
+					<BigButton
+						type="submit"
+						tone={both || received ? "primary" : "secondary"}
+					>
 						{both ? "Finish setup" : "Continue"}
 						<ArrowRight />
 					</BigButton>
@@ -135,7 +139,9 @@ export function TestStep() {
 					{message ? (
 						<motion.div
 							key="arrived"
-							initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+							initial={
+								reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }
+							}
 							animate={{ opacity: 1, y: 0, scale: 1 }}
 							transition={{ duration: 0.4, ease }}
 						>
@@ -182,8 +188,8 @@ export function TestStep() {
 							</div>
 							{mx && mx.status !== "verified" ? (
 								<p className="text-muted-foreground mt-3 text-[13px]">
-									Your MX record isn't live yet, so mail still goes to the
-									old place. It arrives here once the switch shows up.
+									Your MX record isn't live yet, so mail still goes to the old
+									place. It arrives here once the switch shows up.
 								</p>
 							) : null}
 						</motion.div>
@@ -201,8 +207,7 @@ export function TestStep() {
 			>
 				{sent ? (
 					<p className="text-[13.5px] leading-relaxed">
-						On its way to{" "}
-						<span className="font-medium">{live.sentTo}</span>.{" "}
+						On its way to <span className="font-medium">{live.sentTo}</span>.{" "}
 						<span className="text-muted-foreground">
 							{received
 								? "Sending works."
@@ -297,7 +302,9 @@ function Card({
 								: "bg-hover text-muted-foreground",
 					)}
 				>
-					{status === "done" ? <Check className="size-3" strokeWidth={2.75} /> : null}
+					{status === "done" ? (
+						<Check className="size-3" strokeWidth={2.75} />
+					) : null}
 					{statusLabel}
 				</span>
 			</header>
