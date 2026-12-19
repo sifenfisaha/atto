@@ -1,5 +1,8 @@
 import type { Address } from "@mail/jmap/mail";
 
+/** A domain or address for running text: its hyphens don't break the line. */
+export const unbroken = (name: string) => name.replaceAll("-", "\u2011");
+
 export function displayName(address: Address | undefined): string {
 	if (!address) return "Unknown";
 	return address.name || address.email.split("@")[0] || address.email;

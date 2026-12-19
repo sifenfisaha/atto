@@ -161,9 +161,6 @@ export function dnsHostLabel(providers: Providers) {
 	return "We couldn't find its DNS servers";
 }
 
-/** A domain for a heading: its hyphens don't break the line. */
-export const unbroken = (name: string) => name.replaceAll("-", "‑");
-
 /** A local part someone might want: lowercase letters, digits, dots. */
 export function slugLocal(value: string) {
 	return value

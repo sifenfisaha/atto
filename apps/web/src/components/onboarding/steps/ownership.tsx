@@ -7,10 +7,11 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { RecordList, recordRows } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
-
+import { unbroken } from "@/lib/format";
 import { useFlow } from "../flow";
 import { Note, StepFrame } from "../frame";
-import { type Providers, unbroken } from "../model";
+
+import type { Providers } from "../model";
 import { useVerify } from "../queries";
 
 const ADVANCE_MS = 1600;

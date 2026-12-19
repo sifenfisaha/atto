@@ -25,6 +25,7 @@ import {
 } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
+import { unbroken } from "@/lib/format";
 import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
@@ -36,7 +37,6 @@ import {
 	recordProgress,
 	SENDING_WAIT,
 	sendingWait,
-	unbroken,
 } from "../model";
 import { useCheck } from "../queries";
 import { ProviderHelp } from "./ownership";

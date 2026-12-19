@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { unbroken } from "@/lib/format";
 
 import { FormHeading } from "./auth-shell";
 import { CODE_LENGTH, CodeInput } from "./code-input";
@@ -242,7 +243,7 @@ export function VerifyEmail({
 					<>
 						We sent a 6-digit code to{" "}
 						<span className="text-foreground font-medium break-words">
-							{email}
+							{unbroken(email)}
 						</span>
 						. It works for 10 minutes.
 					</>
