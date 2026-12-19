@@ -154,6 +154,8 @@ function Returned({
 			</div>
 		);
 	}
+	// Only a refusal says for certain that nothing changed.
+	const declined = result.error === "access_denied";
 	return (
 		<div
 			ref={focusOnArrival}
@@ -164,13 +166,17 @@ function Returned({
 			<Note
 				tone="warning"
 				icon={<CircleAlert />}
-				title={`Nothing changed at ${provider}`}
+				title={
+					declined
+						? `Nothing changed at ${provider}`
+						: `${provider} sent back an error`
+				}
 			>
-				{result.error === "access_denied" ? (
+				{declined ? (
 					`You left ${provider}'s page without approving. Try again, or ${BY_HAND[step]}.`
 				) : (
 					<>
-						{provider} stopped before changing anything. It gave the reason as{" "}
+						It gave the reason as{" "}
 						<span className="text-foreground font-mono text-[12.5px] break-all">
 							{result.error.slice(0, 80)}
 						</span>
