@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { client } from "@/utils/orpc";
 
@@ -63,6 +63,34 @@ export function useVerify(domainId: string, enabled: boolean) {
 		},
 		refetchIntervalInBackground: false,
 		refetchOnWindowFocus: true,
+	});
+}
+
+/**
+ * Runs a step's live check again right now, for when its records have just
+ * been set for the customer. A check already on its way is dropped first: it
+ * began before the change, so its answer would be the old one.
+ */
+export function useCheckNow(check: "check" | "verify", domainId: string) {
+	const queryClient = useQueryClient();
+	return () => {
+		const queryKey = ["onboarding", check, domainId];
+		void queryClient
+			.cancelQueries({ queryKey })
+			.then(() => queryClient.refetchQueries({ queryKey }));
+	};
+}
+
+/**
+ * Whether the DNS host can set the domain's records for the customer, and
+ * how. Asked again once ownership is proven: the records change with it.
+ */
+export function useAutoSetup(domain: { id: string; active: boolean } | null) {
+	return useQuery({
+		queryKey: ["onboarding", "auto-setup", domain?.id, domain?.active],
+		queryFn: () => quiet(client.domains.autoSetup({ id: domain?.id ?? "" })),
+		enabled: Boolean(domain),
+		staleTime: 60_000,
 	});
 }
 

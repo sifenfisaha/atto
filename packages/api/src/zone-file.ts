@@ -6,7 +6,7 @@ const TTL = 3600;
 const quoted = (text: string) => `"${text.replace(/[\\"]/g, "\\$&")}"`;
 
 /** TXT data as strings of at most 255 characters each, the limit DNS sets. */
-function txtData(value: string) {
+export function txtData(value: string) {
 	const chunks: string[] = [];
 	for (let i = 0; i < value.length; i += 255)
 		chunks.push(value.slice(i, i + 255));
@@ -33,8 +33,8 @@ function data(record: DnsRecord): string {
 	}
 }
 
-/** Records that can go in a file as they are. A placeholder A record cannot. */
-const importable = (record: DnsRecord) =>
+/** Records that can be published as they are. A placeholder A record cannot. */
+export const importable = (record: DnsRecord) =>
 	record.type !== "A" || /^\d{1,3}(\.\d{1,3}){3}$/.test(record.value);
 
 /**

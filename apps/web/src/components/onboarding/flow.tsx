@@ -46,6 +46,13 @@ export type AddressDraft = { id: string; local: string; name: string };
 /** What the test step has seen, for the stage and the done step. */
 export type Live = { arrival: InboxMessage | null; sentTo: string | null };
 
+/**
+ * How the trip to the DNS host's own page ended, read from the address the
+ * host sent the customer back to. `error` is the host's word for what went
+ * wrong, null when it applied the records.
+ */
+export type ConnectReturn = { error: string | null };
+
 type Flow = {
 	facts: Facts;
 	step: StepId;
@@ -60,6 +67,17 @@ type Flow = {
 	setDrafts: (update: (drafts: Drafts) => Drafts) => void;
 	live: Live;
 	setLive: (update: (live: Live) => Live) => void;
+	/**
+	 * A Cloudflare API token pasted during this visit for this domain, so one
+	 * paste sets the ownership record and the mail records. It is held here and
+	 * nowhere else.
+	 * It never goes into storage, the address or a query cache, and it is gone
+	 * when the setup closes.
+	 */
+	cloudflareKey: string | null;
+	setCloudflareKey: (key: string | null) => void;
+	/** Set on the step the DNS host sent the customer back to. */
+	connectReturn: ConnectReturn | null;
 };
 
 const FlowContext = createContext<Flow | null>(null);
@@ -168,11 +186,30 @@ function Flow({ facts }: { facts: Facts }) {
 
 	const [drafts, setDrafts] = useState<Drafts>({ domain: "", addresses: [] });
 	const [live, setLive] = useState<Live>({ arrival: null, sentTo: null });
+	const [heldKey, setHeldKey] = useState<{
+		domainId: string;
+		key: string;
+	} | null>(null);
+	const domainId = facts.domain?.id ?? null;
+	// How the DNS host's page ended, read once: a refresh doesn't show it again.
+	const [returned, setReturned] = useState(() =>
+		params.has("connected") || params.has("error")
+			? { step: params.get("step"), error: params.get("error") }
+			: null,
+	);
+	useEffect(() => {
+		const search = new URLSearchParams(window.location.search);
+		if (!search.has("connected") && !search.has("error")) return;
+		search.delete("connected");
+		search.delete("error");
+		window.history.replaceState(null, "", `?${search}`);
+	}, []);
 
 	const go = (next: StepId) => {
 		const search = new URLSearchParams(window.location.search);
 		search.set("step", next);
 		window.history.pushState(null, "", `?${search}`);
+		setReturned(null);
 	};
 
 	const complete = useMutation({
@@ -202,6 +239,11 @@ function Flow({ facts }: { facts: Facts }) {
 		setDrafts,
 		live,
 		setLive,
+		// A token pasted for one domain is never offered to another.
+		cloudflareKey: heldKey?.domainId === domainId ? heldKey.key : null,
+		setCloudflareKey: (key) =>
+			setHeldKey(key && domainId ? { domainId, key } : null),
+		connectReturn: returned?.step === step ? { error: returned.error } : null,
 	};
 
 	const View = STEP_VIEWS[step];
@@ -212,6 +254,7 @@ function Flow({ facts }: { facts: Facts }) {
 				stage={<OnboardingStage />}
 				band={<OnboardingBand />}
 				onboarded={facts.onboarded}
+				onSignOut={() => setHeldKey(null)}
 			>
 				<StepProgress step={step} />
 				<div className="relative">
@@ -258,11 +301,14 @@ function FlowShell({
 	stage,
 	band,
 	onboarded,
+	onSignOut,
 	children,
 }: {
 	stage?: React.ReactNode;
 	band?: React.ReactNode;
 	onboarded?: boolean;
+	/** Runs as sign-out starts, before the session ends. */
+	onSignOut?: () => void;
 	children: React.ReactNode;
 }) {
 	const router = useRouter();
@@ -285,11 +331,12 @@ function FlowShell({
 						type="button"
 						aria-label="Sign out"
 						title="Sign out"
-						onClick={() =>
-							authClient.signOut({
+						onClick={() => {
+							onSignOut?.();
+							void authClient.signOut({
 								fetchOptions: { onSuccess: () => router.push("/login") },
-							})
-						}
+							});
+						}}
 						className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground grid size-10 place-items-center rounded-lg"
 					>
 						<LogOut className="size-4" />

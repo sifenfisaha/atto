@@ -200,6 +200,15 @@ export function StepProgress({ step }: { step: StepId }) {
 	);
 }
 
+/** The number beside one instruction in a short list of them. */
+export function Num({ n }: { n: number }) {
+	return (
+		<span className="bg-primary text-primary-foreground grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-medium">
+			{n}
+		</span>
+	);
+}
+
 /** A quiet bordered panel for help and notes inside a step. */
 export function Note({
 	icon,
