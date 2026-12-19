@@ -69,9 +69,9 @@ type Flow = {
 	setLive: (update: (live: Live) => Live) => void;
 	/**
 	 * A Cloudflare API token pasted during this visit, so one paste sets the
-	 * ownership record and the mail records. It is held here and nowhere else:
-	 * never in storage, the address or a query cache, and it goes when the
-	 * setup closes.
+	 * ownership record and the mail records. It is held here and nowhere else.
+	 * It never goes into storage, the address or a query cache, and it is gone
+	 * when the setup closes.
 	 */
 	cloudflareKey: string | null;
 	setCloudflareKey: (key: string | null) => void;

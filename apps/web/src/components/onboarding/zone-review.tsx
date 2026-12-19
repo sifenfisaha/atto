@@ -204,7 +204,7 @@ function ValueLine({
 }) {
 	const { word, icon: Icon, ink } = TONES[tone];
 	return (
-		<li className="flex gap-2 font-mono text-[12.5px]">
+		<li className="flex flex-wrap gap-x-2 font-mono text-[12.5px]">
 			<Icon
 				aria-hidden
 				className={cn("mt-[3px] size-3.5 shrink-0", ink)}
@@ -214,7 +214,7 @@ function ValueLine({
 			<span
 				title={value}
 				className={cn(
-					"line-clamp-2 min-w-0 break-all",
+					"line-clamp-2 min-w-0 flex-1 basis-48 break-all",
 					tone === "remove" && "decoration-destructive/70 line-through",
 				)}
 			>

@@ -275,6 +275,7 @@ export function CloudflareSetup({
 type Flow = ReturnType<typeof useKeyFlow>;
 
 function Idle({ step, flow }: { step: Step; flow: Flow }) {
+	const [start, setStart] = useState<HTMLButtonElement | null>(null);
 	return (
 		<div className="flex flex-col items-start gap-3.5">
 			<p className="text-muted-foreground">
@@ -283,12 +284,20 @@ function Idle({ step, flow }: { step: Step; flow: Flow }) {
 					: COPY[step].pitch}
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
-				<BigButton className="h-10" onClick={flow.start}>
+				<BigButton ref={setStart} className="h-10" onClick={flow.start}>
 					{flow.hasKey ? "Review the changes" : "Set up in Cloudflare"}
 					<ArrowRight />
 				</BigButton>
 				{flow.hasKey ? (
-					<BigButton tone="ghost" className="h-10" onClick={flow.forgetKey}>
+					<BigButton
+						tone="ghost"
+						className="h-10"
+						onClick={() => {
+							flow.forgetKey();
+							// This button goes with the token; keep focus in the card.
+							start?.focus();
+						}}
+					>
 						Forget the token
 					</BigButton>
 				) : null}
@@ -401,7 +410,7 @@ function TokenField({
 				data-bwignore
 				error={
 					refused
-						? "That doesn't look like a Cloudflare API token. Copy it again from Cloudflare's page: it's one long run of letters and digits."
+						? "That doesn't look like a Cloudflare API token. Copy it again from Cloudflare's page. It's one long run of letters and digits."
 						: null
 				}
 				hint={
