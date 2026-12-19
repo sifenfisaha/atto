@@ -398,6 +398,53 @@ export async function getThread(
 		.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
 }
 
+/** Messages that arrived in the inbox after a moment, newest first. */
+export async function inboxSince(
+	client: JmapClient,
+	after: Date,
+	limit = 10,
+): Promise<{ from: Address[]; subject: string; receivedAt: string }[]> {
+	const { accountId } = await client.session();
+	const boxes = await client.request([
+		["Mailbox/query", { accountId, filter: { role: "inbox" } }, "b"],
+	]);
+	const inboxId = (boxes.get("b")?.ids as string[] | undefined)?.[0];
+	if (!inboxId) return [];
+	const result = await client.request([
+		[
+			"Email/query",
+			{
+				accountId,
+				filter: { inMailbox: inboxId, after: after.toISOString() },
+				sort: [{ property: "receivedAt", isAscending: false }],
+				limit,
+			},
+			"q",
+		],
+		[
+			"Email/get",
+			{
+				accountId,
+				"#ids": { resultOf: "q", name: "Email/query", path: "/ids" },
+				properties: ["from", "subject", "receivedAt"],
+			},
+			"m",
+		],
+	]);
+	const list = (result.get("m")?.list ?? []) as {
+		from?: unknown;
+		subject?: string | null;
+		receivedAt: string;
+	}[];
+	return list
+		.map((email) => ({
+			from: addresses(email.from),
+			subject: email.subject ?? "",
+			receivedAt: email.receivedAt,
+		}))
+		.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
+}
+
 export async function listIdentities(client: JmapClient): Promise<Identity[]> {
 	const { accountId } = await client.session();
 	const result = await client.request([
