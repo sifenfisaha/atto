@@ -67,7 +67,13 @@ if (row.serverId) {
 	process.exit(0);
 }
 
-await activateDomain(db, createMailConfig(env as MailEnv), row);
+try {
+	await activateDomain(db, createMailConfig(env as MailEnv), row);
+} catch (error) {
+	// Another workspace already runs the name, or the mail server refused it.
+	console.error((error as Error).message);
+	process.exit(1);
+}
 const after = await db.query.domain.findFirst({ where: { id: row.id } });
 console.log(
 	`${name} is active: mail server id ${after?.serverId}, verified ${after?.verifiedAt?.toISOString()}.`,
