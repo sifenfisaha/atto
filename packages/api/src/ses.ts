@@ -202,7 +202,11 @@ function recordsOf(
 }
 
 const READY_TTL = 60 * 60_000;
-const readyDomains = new Map<string, { domain: SendingDomain; at: number }>();
+// SES looks at DNS on its own schedule, minutes apart, while every guided-setup
+// screen polls. Asking about a waiting domain at most this often keeps the SES
+// account, which another project shares, well under its request limits.
+const PENDING_TTL = 30_000;
+const known = new Map<string, { domain: SendingDomain; at: number }>();
 
 /**
  * Registers the domain with SES if it is not yet, points its bounces at
@@ -213,8 +217,9 @@ export async function sendingDomain(
 	ses: SesConfig,
 	name: string,
 ): Promise<SendingDomain> {
-	const cached = readyDomains.get(name);
-	if (cached && Date.now() - cached.at < READY_TTL) return cached.domain;
+	const cached = known.get(name);
+	const ttl = cached?.domain.ready ? READY_TTL : PENDING_TTL;
+	if (cached && Date.now() - cached.at < ttl) return cached.domain;
 
 	let identity =
 		(await getIdentity(ses, name)) ?? (await createIdentity(ses, name));
@@ -242,8 +247,6 @@ export async function sendingDomain(
 		ready: identity.VerifiedForSendingStatus === true,
 		records: recordsOf(ses, name, identity),
 	};
-	// A domain waiting for DNS is looked up again each time, so it turns ready
-	// as soon as SES has seen the records.
-	if (domain.ready) readyDomains.set(name, { domain, at: Date.now() });
+	known.set(name, { domain, at: Date.now() });
 	return domain;
 }
