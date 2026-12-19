@@ -8,7 +8,7 @@ import {
 	workspaceMember,
 } from "@mail/db/schema/workspace";
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { and, count, eq, inArray, isNull } from "drizzle-orm";
@@ -147,10 +147,34 @@ export function createAuth(
 		],
 		hooks: {
 			before: createAuthMiddleware(async (ctx) => {
-				if (ctx.path !== "/sign-up/email") return;
-				const email = (ctx.body as { email?: unknown } | undefined)?.email;
-				if (typeof email === "string")
-					await dropUnverified(email.toLowerCase());
+				const body = ctx.body as
+					| { email?: unknown; password?: unknown }
+					| undefined;
+				if (typeof body?.email !== "string") return;
+				const email = body.email.toLowerCase();
+				if (ctx.path === "/sign-up/email") await dropUnverified(email);
+				// A code proves who reads the inbox, not who chose the password. If
+				// someone signed up with this email after you did, the account now
+				// holds their password and your code would confirm it for them. So a
+				// code only works together with the account's password.
+				if (ctx.path === "/email-otp/verify-email") {
+					const found = await ctx.context.internalAdapter.findUserByEmail(
+						email,
+						{ includeAccounts: true },
+					);
+					if (!found) return;
+					const hash = found.accounts.find(
+						(account) => account.providerId === "credential",
+					)?.password;
+					const password =
+						typeof body.password === "string" ? body.password : "";
+					if (!hash || !(await ctx.context.password.verify({ hash, password })))
+						throw new APIError("FORBIDDEN", {
+							code: "SIGN_UP_REPLACED",
+							message:
+								"This email was used for a newer sign-up, so this code can't confirm it. Sign up again to get a new code.",
+						});
+				}
 			}),
 		},
 		databaseHooks: {
