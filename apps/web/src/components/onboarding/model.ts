@@ -83,6 +83,20 @@ export function recordProgress(check: DomainCheck | undefined) {
 }
 
 /**
+ * What mail for the domain still waits on once the steps are walked: the
+ * first check, its required DNS records, then Amazon SES confirming DKIM
+ * before mail can go out to other providers. "ready" waits on nothing.
+ */
+export type Standing = "checking" | "records" | "sending" | "ready";
+
+export function standing(check: DomainCheck | undefined): Standing {
+	if (!check) return "checking";
+	const { found, total } = recordProgress(check);
+	if (found < total) return "records";
+	return check.sending === "pending" ? "sending" : "ready";
+}
+
+/**
  * What a record does, in the word mail people use for it: MX, SPF, DKIM
  * (the mail server's TXT keys and Amazon SES's CNAMEs alike) or DMARC.
  */

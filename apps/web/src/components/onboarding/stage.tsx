@@ -15,7 +15,9 @@ import {
 	parseDomain,
 	recordKind,
 	recordProgress,
+	type Standing,
 	type StepId,
+	standing,
 } from "./model";
 import { useCheck, useInspect } from "./queries";
 
@@ -30,7 +32,12 @@ const SECTION_FOR: Record<StepId, Section | null> = {
 	done: null,
 };
 
-function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
+function copyFor(
+	step: StepId,
+	domain: string | null,
+	dnsHost: string | null,
+	waiting: Standing,
+) {
 	const name = domain ?? "your domain";
 	switch (step) {
 		case "domain":
@@ -64,11 +71,20 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
 				body: "A real email each way is the only proof that counts.",
 			};
 		case "done":
-			return {
-				title: "Your mail",
-				accent: "now runs here.",
-				body: `Records for ${name} keep being checked in the background. The Domains page shows them any time.`,
-			};
+			return waiting === "ready"
+				? {
+						title: "Your mail",
+						accent: "now runs here.",
+						body: `Every record for ${name} is in place. The Domains page shows them any time.`,
+					}
+				: {
+						title: "Your mail is",
+						accent: "almost here.",
+						body:
+							waiting === "sending"
+								? `Mail for ${name} arrives here already. Mail out to other providers waits for Amazon SES to confirm DKIM.`
+								: `Mail for ${name} keeps going where it goes today until its DNS records point here. Then it moves over by itself.`,
+					};
 	}
 }
 
@@ -81,7 +97,9 @@ export function OnboardingStage() {
 	const { step, facts, drafts } = useFlow();
 	const domain = facts.domain?.name ?? parseDomain(drafts.domain) ?? null;
 	const dnsHost = facts.domain?.providers.dns?.name ?? null;
-	const copy = copyFor(step, domain, dnsHost);
+	const check = useCheck(facts.domain?.id ?? null, { enabled: false });
+	const waiting = standing(check.data?.ok ? check.data.data : undefined);
+	const copy = copyFor(step, domain, dnsHost, waiting);
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<StageCopy id={step} {...copy} />

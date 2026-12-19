@@ -2,7 +2,7 @@
 
 import { cn } from "@mail/ui/lib/utils";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowRight, Check, Clock } from "lucide-react";
+import { ArrowRight, Check, Clock, Hourglass } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -12,7 +12,7 @@ import { riseIn, staggerList, useReducedMotion } from "@/components/motion";
 import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
-import { recordProgress } from "../model";
+import { recordProgress, standing } from "../model";
 import { useCheck } from "../queries";
 import { DrawnCheck } from "./ownership";
 
@@ -21,10 +21,12 @@ export function DoneStep() {
 	const reduce = useReducedMotion();
 	const { facts, live, back } = useFlow();
 	const domain = facts.domain;
-	const check = useCheck(domain?.id ?? null);
+	// Keeps checking while anything is still on its way, then stops.
+	const check = useCheck(domain?.id ?? null, { watch: "records" });
 	const result = check.data?.ok ? check.data.data : undefined;
 	const progress = recordProgress(result);
 	const sending = result?.sending ?? domain?.sending ?? null;
+	const state = standing(result);
 
 	// Reaching this step is finishing setup. `complete` keeps the first time,
 	// so running it again on a revisit changes nothing.
@@ -39,6 +41,7 @@ export function DoneStep() {
 	}, [complete]);
 
 	if (!domain) return null;
+	const dnsHost = domain.providers.dns?.name;
 	const count = facts.addresses.length;
 	const items: { done: boolean; text: string }[] = [
 		{ done: true, text: `${domain.name} is verified as yours` },
@@ -54,7 +57,7 @@ export function DoneStep() {
 				? { done: true, text: "Every DNS record is in place" }
 				: {
 						done: false,
-						text: `${progress.found} of ${progress.total} DNS records found. We keep checking.`,
+						text: `${progress.found} of ${progress.total} DNS records found. Checking every few seconds.`,
 					}
 			: { done: false, text: "Checking DNS records" },
 		live.arrival
@@ -67,11 +70,28 @@ export function DoneStep() {
 						? { done: true, text: "Sending is ready" }
 						: {
 								done: false,
-								text: "Sending turns on once Amazon SES confirms DKIM",
+								text: "Mail to other providers waits for Amazon SES to confirm DKIM",
 							},
 				]),
 	];
-	const pending = items.some((item) => !item.done);
+	const heading = {
+		checking: {
+			title: "Your setup is saved",
+			body: "Checking where its DNS records stand.",
+		},
+		records: {
+			title: "Almost there",
+			body: `Add the rest of the DNS records${dnsHost ? ` at ${dnsHost}` : ""} and mail for ${domain.name} moves to Atto by itself. This page and the Domains page show where each one stands.`,
+		},
+		sending: {
+			title: "Almost there",
+			body: `Mail for ${domain.name} arrives through Atto. Mail out to other providers starts once Amazon SES confirms DKIM, usually within minutes.`,
+		},
+		ready: {
+			title: "You're all set",
+			body: `Mail for ${domain.name} arrives and leaves through Atto.`,
+		},
+	}[state];
 
 	return (
 		<motion.div
@@ -80,7 +100,20 @@ export function DoneStep() {
 			animate="visible"
 		>
 			<motion.div variants={reduce ? undefined : riseIn} className="mb-6">
-				<DrawnCheck animate className="size-16" />
+				{/* The check is drawn only once nothing is left on its way. */}
+				{state === "ready" ? (
+					<DrawnCheck animate className="size-16" />
+				) : (
+					<span
+						aria-hidden
+						className={cn(
+							"bg-hover text-muted-foreground grid size-16 place-items-center rounded-full transition-opacity",
+							state === "checking" && "opacity-0",
+						)}
+					>
+						<Hourglass className="size-7" strokeWidth={1.75} />
+					</span>
+				)}
 			</motion.div>
 			<motion.div variants={reduce ? undefined : riseIn}>
 				<h1
@@ -88,12 +121,10 @@ export function DoneStep() {
 					data-step-heading=""
 					className="text-[clamp(26px,2.3vw,30px)] leading-[1.15] font-medium tracking-[-0.03em] outline-none"
 				>
-					{pending ? "You're set up" : "You're all set"}
+					{heading.title}
 				</h1>
 				<p className="text-muted-foreground mt-2.5 text-[14.5px] leading-relaxed">
-					{pending
-						? "The rest finishes on its own. The Domains page shows where each record stands."
-						: `Mail for ${domain.name} arrives and leaves through Atto.`}
+					{heading.body}
 				</p>
 			</motion.div>
 			<motion.ul
