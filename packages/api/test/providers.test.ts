@@ -46,7 +46,6 @@ const MX_HOSTS: Record<string, string> = {
 
 const match = (input: Partial<Parameters<typeof matchProviders>[0]> = {}) =>
 	matchProviders({
-		zone: "example.com",
 		nameservers: [],
 		soa: null,
 		mx: [],

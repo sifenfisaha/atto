@@ -5,7 +5,10 @@ import { PRODUCT } from "./plans";
 export type DnsHost = {
 	id: string;
 	name: string;
-	/** The provider's page for this zone's records. Null when it has no stable link. */
+	/**
+	 * The provider's own link to where records are edited. Null when it has
+	 * no documented, stable one.
+	 */
 	dnsUrl: string | null;
 	/** Menu path to import a BIND zone file, for providers whose dashboard can. */
 	zoneImport: null | { path: string; note: string | null };
@@ -33,7 +36,7 @@ export type Providers = {
 	mx: string[];
 };
 
-type DnsHostEntry = Omit<DnsHost, "dnsUrl"> & {
+type DnsHostEntry = DnsHost & {
 	/** Matches one of the zone's nameservers. */
 	ns: RegExp;
 	/**
@@ -41,7 +44,6 @@ type DnsHostEntry = Omit<DnsHost, "dnsUrl"> & {
 	 * shared with others (Netlify runs on NS1's).
 	 */
 	soa?: RegExp;
-	dnsUrl: ((zone: string) => string) | null;
 };
 
 type MailHostEntry = Omit<MailHost, "here"> & {
@@ -72,7 +74,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 			"foundationdns.org",
 		),
 		// Cloudflare's documented deep link: it asks which account and domain.
-		dnsUrl: () => "https://dash.cloudflare.com/?to=/:account/:zone/dns/records",
+		dnsUrl: "https://dash.cloudflare.com/?to=/:account/:zone/dns/records",
 		zoneImport: {
 			path: "DNS → Records → Import and Export → Import DNS records",
 			note: "Leave “Proxy imported DNS records” off.",
@@ -86,10 +88,12 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "squarespace",
 		name: "Squarespace",
 		ns: under("squarespacedns.com", "systemdns.com"),
-		dnsUrl: () => "https://account.squarespace.com/domains",
+		dnsUrl: null,
 		zoneImport: null,
 		apex: "@",
-		tips: ["Add each record as a custom record on the domain's DNS page."],
+		tips: [
+			"Records are under Domains → your domain → DNS → DNS Settings → Custom Records.",
+		],
 	},
 	{
 		id: "netlify",
@@ -105,7 +109,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "route53",
 		name: "Amazon Route 53",
 		ns: /(^|\.)awsdns-\d+\.(com|net|org|co\.uk)$/,
-		dnsUrl: () => "https://console.aws.amazon.com/route53/v2/hostedzones",
+		dnsUrl: "https://console.aws.amazon.com/route53/v2/hostedzones",
 		zoneImport: {
 			path: "Hosted zones → your domain → Import zone file",
 			note: "Paste the file's contents. The import stops if the zone already has a record with the same name and type, such as a TXT record on the domain itself; add those by hand.",
@@ -166,7 +170,8 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "vercel",
 		name: "Vercel",
 		ns: under("vercel-dns.com"),
-		dnsUrl: () => "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fdomains",
+		// Vercel's documented deep link: it asks which team.
+		dnsUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fdomains",
 		zoneImport: null,
 		apex: "",
 		tips: [],
@@ -175,7 +180,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "digitalocean",
 		name: "DigitalOcean",
 		ns: under("digitalocean.com"),
-		dnsUrl: () => "https://cloud.digitalocean.com/networking/domains",
+		dnsUrl: "https://cloud.digitalocean.com/networking/domains",
 		zoneImport: null,
 		apex: "@",
 		tips: [],
@@ -184,7 +189,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "hetzner",
 		name: "Hetzner",
 		ns: under("ns.hetzner.com", "ns.hetzner.de"),
-		dnsUrl: () => "https://console.hetzner.com",
+		dnsUrl: "https://console.hetzner.com",
 		zoneImport: {
 			path: "DNS → your zone → Actions → Edit zone file",
 			note: "Paste the file's records at the end. Keep the records already there.",
@@ -207,7 +212,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "hostinger",
 		name: "Hostinger",
 		ns: under("dns-parking.com"),
-		dnsUrl: () => "https://hpanel.hostinger.com/domains",
+		dnsUrl: null,
 		zoneImport: {
 			path: "Domains → Manage → DNS / Nameservers → Import/Export",
 			note: "Choose Append. Replace deletes every record already there, mail included.",
@@ -374,7 +379,6 @@ const clean = (host: string) => host.trim().replace(/\.$/, "").toLowerCase();
  * when it has one.
  */
 export function matchProviders(input: {
-	zone: string;
 	nameservers: string[];
 	soa: string | null;
 	mx: string[];
@@ -397,7 +401,7 @@ export function matchProviders(input: {
 			? {
 					id: dnsEntry.id,
 					name: dnsEntry.name,
-					dnsUrl: dnsEntry.dnsUrl?.(input.zone) ?? null,
+					dnsUrl: dnsEntry.dnsUrl,
 					zoneImport: dnsEntry.zoneImport,
 					apex: dnsEntry.apex,
 					tips: dnsEntry.tips,
@@ -463,7 +467,6 @@ export async function detectProviders(
 		),
 	]);
 	return matchProviders({
-		zone,
 		nameservers,
 		soa: soa[0] ?? null,
 		mx,
