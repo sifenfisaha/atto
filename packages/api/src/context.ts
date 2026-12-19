@@ -21,6 +21,8 @@ export type MailConfig = {
 	ses: SesConfig | null;
 	/** Signs Domain Connect links. Null when not configured. */
 	domainConnect: DomainConnectConfig | null;
+	/** Cloudflare's API base URL, without the trailing slash. */
+	cloudflareApi: string;
 };
 
 export type Context = {
@@ -37,6 +39,8 @@ export type MailEnv = SesEnv &
 		STALWART_ADMIN_PASSWORD: string;
 		BETTER_AUTH_SECRET: string;
 		BETTER_AUTH_URL: string;
+		/** Cloudflare's API; only tests and development set it. */
+		CLOUDFLARE_API_URL?: string;
 	};
 
 /**
@@ -56,5 +60,8 @@ export function createMailConfig(env: MailEnv): MailConfig {
 		appUrl: env.BETTER_AUTH_URL.replace(/\/+$/, ""),
 		ses: createSesConfig(env),
 		domainConnect: createDomainConnectConfig(env),
+		cloudflareApi: (
+			env.CLOUDFLARE_API_URL || "https://api.cloudflare.com/client/v4"
+		).replace(/\/+$/, ""),
 	};
 }
