@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@mail/ui/lib/utils";
-import { Check, Inbox, Mail, UserRound } from "lucide-react";
+import { Inbox, Mail, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 
 import { ease, useReducedMotion } from "./motion";
@@ -218,17 +218,5 @@ export function InboxStage({
 				</Window>
 			</div>
 		</div>
-	);
-}
-
-/** A row in a done list: a green check and a sentence. */
-export function CheckRow({ children }: { children: React.ReactNode }) {
-	return (
-		<li className="flex items-center gap-2.5 text-[13.5px]">
-			<span className="bg-success/15 text-success grid size-5 shrink-0 place-items-center rounded-full">
-				<Check className="size-3" strokeWidth={2.75} />
-			</span>
-			{children}
-		</li>
 	);
 }

@@ -69,9 +69,7 @@ export function resolveStep(requested: string | null, facts: Facts): StepId {
 		: resumeStep(facts);
 }
 
-/** The next and previous steps in the walk. */
-export const nextStep = (step: StepId): StepId =>
-	ORDER[Math.min(indexOf(step) + 1, ORDER.length - 1)] as StepId;
+/** The step before this one in the walk. */
 export const previousStep = (step: StepId): StepId | null =>
 	indexOf(step) > 0 ? (ORDER[indexOf(step) - 1] as StepId) : null;
 
@@ -125,7 +123,8 @@ export function parseDomain(input: string) {
 }
 
 export type Quiet<T> =
-	{ ok: true; data: T } | { ok: false; message: string; code: string | null };
+	| { ok: true; data: T }
+	| { ok: false; message: string; code: string | null };
 
 /**
  * Polls report "not yet" as data, and a failed poll shows inline instead of
