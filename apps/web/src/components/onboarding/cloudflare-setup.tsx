@@ -415,7 +415,7 @@ function Paste({
 				onCancel={flow.close}
 				reopen={
 					<TokenPage keyUrl={keyUrl} onOpen={() => {}} tone="ghost">
-						Open Cloudflare's page again
+						Open Cloudflare again
 					</TokenPage>
 				}
 			/>
