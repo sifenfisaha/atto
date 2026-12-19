@@ -16,10 +16,14 @@ import { txtData } from "./zone-file";
 
 /**
  * Cloudflare's page for creating an API token, filled in with what Atto needs
- * and named after the domain. The customer only picks the zone.
+ * and named after the domain. The customer only picks the zone. Zone settings
+ * is what turning Email Routing off takes.
  */
 export function cloudflareKeyUrl(domainName: string): string {
-	const permissions = JSON.stringify([{ key: "dns", type: "edit" }]);
+	const permissions = JSON.stringify([
+		{ key: "dns", type: "edit" },
+		{ key: "zone_settings", type: "edit" },
+	]);
 	const params = [
 		["permissionGroupKeys", permissions],
 		["accountId", "*"],

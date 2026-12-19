@@ -2,7 +2,11 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import type { DnsRecord } from "@mail/jmap/admin";
 
-import { applyCloudflare, previewCloudflare } from "../src/cloudflare";
+import {
+	applyCloudflare,
+	cloudflareKeyUrl,
+	previewCloudflare,
+} from "../src/cloudflare";
 import {
 	type FakeCloudflare,
 	type FakeRecord,
@@ -498,5 +502,19 @@ describe("Cloudflare zones and keys", () => {
 		);
 		expect(preview).toMatchObject({ ok: false, problem: "cloudflare" });
 		expect(JSON.stringify(preview)).not.toContain(TOKENS.full);
+	});
+
+	test("the token page asks for DNS and the zone settings Email Routing needs", () => {
+		const url = new URL(cloudflareKeyUrl("example.com"));
+		expect(url.origin + url.pathname).toBe(
+			"https://dash.cloudflare.com/profile/api-tokens",
+		);
+		expect(
+			JSON.parse(url.searchParams.get("permissionGroupKeys") ?? ""),
+		).toEqual([
+			{ key: "dns", type: "edit" },
+			{ key: "zone_settings", type: "edit" },
+		]);
+		expect(url.searchParams.get("name")).toBe("Atto · example.com");
 	});
 });
