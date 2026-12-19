@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	Check,
 	ChevronDown,
+	Compass,
 	Copy,
 	Globe,
 	MoreHorizontal,
@@ -12,6 +13,7 @@ import {
 	RefreshCw,
 	Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -245,6 +247,9 @@ function DomainCard({ domain }: { domain: DomainData }) {
 						</p>
 					) : null}
 				</div>
+				{check.data && !check.data.verified ? (
+					<GuidedSetupLink domainId={domain.id} step="dns" />
+				) : null}
 				<Button loading={check.isFetching} onClick={() => check.refetch()}>
 					{check.isFetching ? null : <RefreshCw />}
 					Verify DNS
@@ -347,6 +352,25 @@ function DomainCard({ domain }: { domain: DomainData }) {
 	);
 }
 
+/** Opens the guided setup at the step this domain is stuck on. */
+function GuidedSetupLink({
+	domainId,
+	step,
+}: {
+	domainId: string;
+	step: "ownership" | "dns";
+}) {
+	return (
+		<Link
+			href={`/onboarding?domain=${encodeURIComponent(domainId)}&step=${step}`}
+			className="focus-ring border-border bg-hover text-foreground hover:bg-active inline-flex h-8 shrink-0 items-center gap-2 rounded-md border px-3 text-[13px] font-medium whitespace-nowrap max-md:h-10 max-md:px-3.5 max-md:text-[14px]"
+		>
+			<Compass className="size-3.5" />
+			Open guided setup
+		</Link>
+	);
+}
+
 /** A claimed domain that still has to be proven: shows the one record to add. */
 function PendingDomainCard({ domain }: { domain: DomainData }) {
 	const queryClient = useQueryClient();
@@ -397,6 +421,7 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 						Add this record at your DNS provider to prove the domain is yours.
 					</p>
 				</div>
+				<GuidedSetupLink domainId={domain.id} step="ownership" />
 				<Button
 					variant="primary"
 					loading={verify.isPending}

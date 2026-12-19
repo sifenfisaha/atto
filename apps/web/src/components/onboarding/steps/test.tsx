@@ -110,11 +110,11 @@ export function TestStep() {
 		>
 			{facts.addresses.length > 1 ? (
 				<label className="text-muted-foreground flex items-center gap-2 text-[13.5px]">
-					Test with
+					<span className="shrink-0">Test with</span>
 					<select
 						value={addressId ?? ""}
 						onChange={(event) => setAddressId(event.target.value)}
-						className={cn(controlClass, "h-9 w-auto pr-8 text-[14px]")}
+						className={cn(controlClass, "h-9 w-auto min-w-0 pr-8 text-[14px]")}
 					>
 						{facts.addresses.map((item) => (
 							<option key={item.id} value={item.id}>
