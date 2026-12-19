@@ -504,7 +504,7 @@ describe("Cloudflare zones and keys", () => {
 		expect(JSON.stringify(preview)).not.toContain(TOKENS.full);
 	});
 
-	test("the token page asks for DNS and the zone settings Email Routing needs", () => {
+	test("the token page asks to read zones, edit DNS and edit the zone settings Email Routing needs", () => {
 		const url = new URL(cloudflareKeyUrl("example.com"));
 		expect(url.origin + url.pathname).toBe(
 			"https://dash.cloudflare.com/profile/api-tokens",
@@ -512,6 +512,7 @@ describe("Cloudflare zones and keys", () => {
 		expect(
 			JSON.parse(url.searchParams.get("permissionGroupKeys") ?? ""),
 		).toEqual([
+			{ key: "zone", type: "read" },
 			{ key: "dns", type: "edit" },
 			{ key: "zone_settings", type: "edit" },
 		]);
