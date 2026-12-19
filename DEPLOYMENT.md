@@ -10,6 +10,7 @@ changed apart from two blocks appended to `/etc/caddy/Caddyfile`.
 | Web app        | `https://mail.seefun.dev` → Caddy → `127.0.0.1:3160`                               |
 | Marketing site | `https://atto.seefun.dev` → Caddy → static files in `/var/www/atto-site/current`   |
 | Mail server    | `mx.seefun.dev`: SMTP 25, submission over TLS 465, IMAP over TLS 993               |
+| Outgoing mail  | Amazon SES in `eu-north-1`, for mail to other providers                            |
 | DNS            | Cloudflare (nameservers `hassan` / `mia.ns.cloudflare.com`), records added by hand |
 
 **Why two hostnames.** `mail.seefun.dev` is the address you open in a browser. `mx.seefun.dev` is
@@ -99,6 +100,9 @@ v=DKIM1; k=rsa; h=sha256; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2tqCO9Oh
 Stalwart rotates DKIM keys every 90 days and the record names carry the date, so new records will
 be needed then. The Domains page shows the current ones.
 
+Amazon SES needs more records for `seefun.dev`. They are listed under
+[Outgoing mail (Amazon SES)](#outgoing-mail-amazon-ses).
+
 Leave out the `mta-sts` and autoconfig records the Domains page lists as optional: they need
 extra HTTPS endpoints on those names that are not set up.
 
@@ -133,6 +137,11 @@ Optional, for profile pictures (a Cloudflare R2 bucket with public access enable
 `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL`.
 Without them the app runs normally and picture uploads are switched off. Pictures live in the
 bucket, not on the server, so the nightly backup does not include them.
+
+Optional, for Amazon SES (the keys of the IAM user `atto-app`): `AWS_SES_REGION`,
+`AWS_SES_ACCESS_KEY_ID`, `AWS_SES_SECRET_ACCESS_KEY`. Without them the app does not register
+domains with SES and does not check senders. See
+[Outgoing mail (Amazon SES)](#outgoing-mail-amazon-ses).
 
 `BETTER_AUTH_SECRET` also encrypts the stored mailbox passwords. If it is lost or changed, the app
 can no longer open existing addresses. Keep a copy of `.env.production` somewhere safe.
@@ -210,43 +219,145 @@ Tested on 2026-11-16: a snapshot was restored to a scratch directory and compare
 with the live mail data and settings, and the restored app database passed an integrity check. A
 full restore onto a fresh server has not been rehearsed.
 
-## Outgoing mail relay
+## Outgoing mail (Amazon SES)
 
-Outbound port 25 is open on this server as of 2026-11-17 (Hetzner blocks it by default and
-lifted the block on request), so mail to other providers is delivered directly and the relay
-should be off: check with `bun run mail:relay status`.
+Mail to other providers goes through Amazon SES in `eu-north-1`. The mail server still receives
+all mail and delivers mail between domains on the service itself. It passes everything else to
+SES over SMTP: `email-smtp.eu-north-1.amazonaws.com`, port 587, STARTTLS. To see the current
+routing and whether SES accepts each domain, run `bun run mail:relay status`.
 
-The relay stays available as a fallback, for example if the IP lands on a blocklist. It sends
-external mail through SMTP2GO on port 587. Mail between local addresses never uses it.
+SES refuses a message (`554 Email address is not verified`) unless the sender's domain is a
+verified SES identity. The app keeps every domain registered:
 
-1. In the relay provider's dashboard, add `seefun.dev` as a verified sender domain and publish
-   the DNS records it gives you (in Cloudflare, DNS only).
-2. Create an SMTP user there and put its login in `.relay.env` in the repository root:
+- When a domain becomes active, and each time the Domains page lists it, the app creates the
+  domain's SES identity if it is missing (Easy DKIM, 2048-bit keys). It also sets the identity's
+  MAIL FROM domain to `bounce.<domain>`.
+- The Domains page lists SES's records after the mail server's: three DKIM `CNAME` records
+  (required), and an `MX` and a `TXT` record on `bounce` (optional). The page shows
+  **Sending: ready** once SES has verified the domain.
+- The app refuses to send mail to other providers from a domain that SES has not verified, and
+  tells the sender why. Mail between domains on the service is never refused.
+
+The app registers domains and refuses unverified senders as soon as `AWS_SES_*` is set, whether
+or not the relay is on.
+
+Two IAM users in the AWS account are involved:
+
+| User        | Can do                                                                                      | Credentials                      |
+| ----------- | ------------------------------------------------------------------------------------------- | -------------------------------- |
+| `atto-smtp` | Send mail                                                                                   | `.relay.env`                     |
+| `atto-app`  | Create, read and delete identities, and set their MAIL FROM domain                          | `AWS_SES_*` in `.env.production` |
+
+The SMTP password of `atto-smtp` is not its secret access key. It is derived from the secret key
+with the conversion that AWS documents for SMTP credentials. Another project uses the same AWS
+account: the policy of `atto-app` explicitly denies changes to its identities (`rom-app.com` and
+`info@clientreach.ai`). Add any identity that project creates later to that deny list.
+
+### Records for seefun.dev
+
+Add these in Cloudflare, as DNS only. The three DKIM records belong to the domain's SES identity,
+so their names and values are not repeated here. Copy them from the Domains page or from
+`bun run mail:relay status`.
+
+| Type  | Name                                | Value                                    | Notes          |
+| ----- | ----------------------------------- | ---------------------------------------- | -------------- |
+| CNAME | `<token>._domainkey`, three of them | `<token>.dkim.amazonses.com`             | DKIM, required |
+| MX    | `bounce`                            | `feedback-smtp.eu-north-1.amazonses.com` | priority 10    |
+| TXT   | `bounce`                            | `v=spf1 include:amazonses.com -all`      |                |
+
+SES looks for the records for 72 hours. Once they are published it usually finds them within
+minutes. After 72 hours without them it marks the identity `FAILED` and stops looking for good;
+the app then deletes and recreates the identity the next time it looks at the domain (the Domains
+page, a send, or `mail:relay status`), which restarts the check. The DKIM tokens stay the same, so
+records already published stay valid. A `FAILED` bounce domain is set again the same way. Until the
+`bounce` records exist, SES uses its own MAIL FROM domain, and mail still passes DMARC through the
+DKIM records.
+
+In Cloudflare, add the DKIM records as `CNAME` with the proxy **off** (DNS only). `seefun.dev` has a
+proxied wildcard record, `*.seefun.dev`, so a missing or proxied DKIM record answers with Cloudflare's
+proxy addresses instead of failing, which looks like a record but is not one.
+
+### Switch on
+
+1. Put the SMTP login of `atto-smtp` in `.relay.env` in the repository root (not committed):
 
    ```
-   SMTP_RELAY_HOST=mail.smtp2go.com
+   SMTP_RELAY_HOST=email-smtp.eu-north-1.amazonaws.com
    SMTP_RELAY_PORT=587
    SMTP_RELAY_USER=...
    SMTP_RELAY_PASSWORD=...
    ```
 
-3. Switch:
+2. Put the keys of `atto-app` in `.env.production` and run `bun run deploy:env`:
 
-   ```bash
-   bun run mail:relay on        # external mail goes through the relay
-   bun run mail:relay status
-   bun run mail:relay off       # back to direct delivery (the normal state)
+   ```
+   AWS_SES_REGION=eu-north-1
+   AWS_SES_ACCESS_KEY_ID=...
+   AWS_SES_SECRET_ACCESS_KEY=...
    ```
 
-The switch was tested against the development mail server with placeholder credentials. Actual
-delivery through SMTP2GO has not been tested.
+3. Publish the records above. Wait until `bun run mail:relay status` shows every domain as ready.
+4. Switch:
+
+   ```bash
+   bun run mail:relay on        # mail to other providers goes through SES
+   bun run mail:relay status
+   ```
+
+`mail:relay on` checks every domain on the mail server with SES first. If any domain is not
+ready, it lists the records that domain is missing and does not switch. `--force` switches
+anyway. The app still refuses mail to other providers from a domain that is not ready, but it
+does not check invites and password resets: if `seefun.dev` is not ready, those bounce.
+
+The switch also changes DKIM signing. Stalwart signs each message twice (Ed25519 and RSA) when it
+is submitted, and SES refuses a message with more than one `DKIM-Signature` header
+(`554 Duplicate header 'DKIM-Signature'`). While the relay is on, Stalwart does not sign and SES
+signs with the sender's domain through the DKIM records above. Stalwart reads both changes only
+after a settings reload, which the switch triggers. `mail:relay status` shows which one signs.
+
+`bun run mail:relay off` goes back to delivering directly on port 25, which Hetzner unblocked for
+this server on 2026-11-17, and turns Stalwart's own signing back on. Use it only as a fallback: the
+server's IP has no sending history.
+
+Tested on 2026-12-14 against the development mail server with the real `atto-smtp` login: mail
+relayed to SES's mailbox simulator was accepted, after the double DKIM signature had first been
+rejected as above. Production's settings were read before switching and match the defaults that
+`off` restores.
+
+**Production has sent through SES since 2026-12-19 10:07 UTC.** Checked that day on production:
+`no-reply@seefun.dev` sent to SES's success simulator through the relay and the queue emptied with
+no failure notice, and a message sent through SES back to `no-reply@seefun.dev` arrived with
+`dkim=pass` for both `seefun.dev` and `amazonses.com`, `spf=pass` for `bounce.seefun.dev`, and
+`dmarc=pass`.
+
+Recreating an identity gives it the same DKIM tokens but a new signing key, and SES published the
+matching public key only about 25 minutes later: a message sent 25 minutes after the identity was
+recreated (and 4 minutes after SES reported it verified) failed DKIM, one sent 2 minutes later
+passed. In that window DMARC still passes for a domain whose `bounce` records are published,
+through aligned SPF.
+
+### SES settings and limits
+
+- The account-level suppression list is on for bounces and complaints. SES does not deliver to
+  an address that bounced or complained before, and reports the message as bounced.
+- The account can send to 50,000 recipients per 24 hours, at 14 per second. Another project in
+  the account shares both limits.
+- A message can be at most 40 MB after base64 encoding, which makes attachments about a third
+  larger.
+- SES refuses messages with some attachment types, for example `.exe`, `.bat`, `.js` and `.vbs`.
+  The full list is under "SES unsupported attachment types" in the
+  [SES developer guide](https://docs.aws.amazon.com/ses/latest/dg/attachments.html).
+- SES replaces the `Message-ID` header with its own value, so a reply from outside points at an
+  id the mail server never stored. To keep such replies in their thread, the app also puts each
+  message's own id in its `References` header, which replies copy.
 
 ## Open items
 
-- **Mail to Gmail lands in spam.** A test on 2026-11-17 to a Google Workspace address was
+- **Mail to Gmail landed in spam.** A test on 2026-11-17 to a Google Workspace address was
   delivered directly with SPF, DKIM and DMARC all passing, but was filed as spam: the IP and
-  domain have no sending history yet. The IP was also listed on Barracuda's blocklist
-  (`b.barracudacentral.org`) that day. Outlook has not been tested.
+  domain had no sending history. The IP was also listed on Barracuda's blocklist
+  (`b.barracudacentral.org`) that day. Sending through Amazon SES takes mail off this IP.
+  Whether Gmail and Outlook put mail sent through SES in the inbox has not been tested yet.
 - **Backups only leave the server when you run `bun run backup:pull`.** An automatic off-site
   copy (for example to Cloudflare R2 or a Hetzner Storage Box, both of which restic supports)
   is not set up.

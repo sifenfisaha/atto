@@ -525,12 +525,19 @@ export async function sendEmail(
 	const sentId = await ensureFolder(client, folders, "sent", "Sent");
 	const identity = await resolveIdentity(client, accountId, email.from);
 
+	// Amazon SES replaces the Message-ID of the mail it delivers, so a reply
+	// from outside points at an id this mailbox never stored. Replies copy the
+	// References header, so carry our own id there as well and the reply still
+	// joins the thread.
+	const messageId = `${crypto.randomUUID()}@${identity.email.split("@")[1]}`;
+	const draft = {
+		...draftObject(email, identity, draftsId),
+		messageId: [messageId],
+		references: [...(email.references ?? []), messageId],
+	};
+
 	const result = await client.request([
-		[
-			"Email/set",
-			{ accountId, create: { draft: draftObject(email, identity, draftsId) } },
-			"c",
-		],
+		["Email/set", { accountId, create: { draft } }, "c"],
 		[
 			"EmailSubmission/set",
 			{

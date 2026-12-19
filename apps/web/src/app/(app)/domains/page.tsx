@@ -196,6 +196,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 		record,
 		status: check.data?.statuses[index] as Status | undefined,
 	}));
+	const sending = check.data?.sending ?? domain.sending;
 	const required = rows.filter((row) => row.record.required);
 	const optional = rows.filter((row) => !row.record.required);
 	const local = addresses.filter((address) =>
@@ -222,12 +223,27 @@ function DomainCard({ domain }: { domain: DomainData }) {
 								DNS pending
 							</Badge>
 						)}
+						{sending === "ready" ? (
+							<Badge tone="success" dot>
+								Sending: ready
+							</Badge>
+						) : sending === "pending" ? (
+							<Badge tone="warning" dot>
+								Sending: waiting for DKIM records
+							</Badge>
+						) : null}
 					</div>
 					<p className="text-muted-foreground text-[12.5px]">
 						{domain.addressCount}{" "}
 						{domain.addressCount === 1 ? "address" : "addresses"}
 						{domain.mailHost ? ` · mail server ${domain.mailHost}` : ""}
 					</p>
+					{sending === "pending" ? (
+						<p className="text-muted-foreground text-[12.5px]">
+							Mail to other providers starts once Amazon SES finds the DKIM
+							records below. It can take up to 72 hours after you add them.
+						</p>
+					) : null}
 				</div>
 				<Button loading={check.isFetching} onClick={() => check.refetch()}>
 					{check.isFetching ? null : <RefreshCw />}
@@ -284,7 +300,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 						<div className="mt-3">
 							<RecordTable
 								title="Optional records"
-								hint="Let mail apps configure themselves and enable stricter transport security."
+								hint="Not needed for mail to work. They turn on TLS failure reports and send bounces through your own domain instead of Amazon's."
 								rows={optional}
 								checking={check.isFetching}
 							/>
