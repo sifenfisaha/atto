@@ -194,7 +194,7 @@ function DomainCard({ domain }: { domain: DomainData }) {
 
 	const rows = domain.records.map((record, index) => ({
 		record,
-		status: check.data?.statuses[index] as Status | undefined,
+		status: check.data?.records[index]?.status,
 	}));
 	const sending = check.data?.sending ?? domain.sending;
 	const required = rows.filter((row) => row.record.required);
@@ -357,8 +357,8 @@ function PendingDomainCard({ domain }: { domain: DomainData }) {
 		]);
 	const verify = useMutation(
 		orpc.domains.verify.mutationOptions({
-			onSuccess: async ({ active }) => {
-				if (active) {
+			onSuccess: async ({ verified }) => {
+				if (verified) {
 					await refresh();
 					toast.success(`${domain.name} is verified`);
 				} else {

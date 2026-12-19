@@ -4,71 +4,93 @@ import type { DnsRecord } from "@mail/jmap/admin";
 
 export type DnsStatus = "verified" | "mismatch" | "missing" | "unknown";
 
+/** What public DNS holds where an expected record belongs. */
+export type RecordCheck = {
+	/**
+	 * `verified` when the name holds our value and nothing competing with it,
+	 * `mismatch` when it holds something else (instead of ours or beside it),
+	 * `missing` when it holds nothing of the kind, `unknown` when DNS did not
+	 * answer.
+	 */
+	status: DnsStatus;
+	/** The competing values found at the name, ours included. */
+	found: string[];
+};
+
+/** Public resolvers, so answers do not depend on the server's own DNS. */
+export function publicResolver(timeout = 4000, tries = 2) {
+	const resolver = new Resolver({ timeout, tries });
+	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+	return resolver;
+}
+
 const normalize = (value: string) =>
 	value.replace(/\s+/g, " ").trim().replace(/\.$/, "").toLowerCase();
 
 /** The part of a TXT record that identifies what it is for. */
 const txtKind = (value: string) => value.split(/[;\s]/)[0]?.toLowerCase() ?? "";
 
-async function lookup(
+/**
+ * The values at the record's name that compete with it. For TXT that is only
+ * records of the same kind (another SPF policy, not a site verification). A
+ * name has one set of MX hosts, one CNAME and one DMARC policy.
+ */
+async function competing(
 	resolver: Resolver,
 	record: DnsRecord,
-): Promise<DnsStatus> {
-	try {
-		switch (record.type) {
-			case "TXT": {
-				const found = (await resolver.resolveTxt(record.name)).map((chunks) =>
-					chunks.join(""),
-				);
-				if (found.some((value) => normalize(value) === normalize(record.value)))
-					return "verified";
-				const kind = txtKind(record.value);
-				return found.some((value) => txtKind(value) === kind)
-					? "mismatch"
-					: "missing";
-			}
-			case "MX": {
-				const found = await resolver.resolveMx(record.name);
-				if (
-					found.some((mx) => normalize(mx.exchange) === normalize(record.value))
-				)
-					return "verified";
-				return found.length ? "mismatch" : "missing";
-			}
-			case "CNAME": {
-				const found = await resolver.resolveCname(record.name);
-				if (found.some((value) => normalize(value) === normalize(record.value)))
-					return "verified";
-				return found.length ? "mismatch" : "missing";
-			}
-			case "SRV": {
-				const found = await resolver.resolveSrv(record.name);
-				const [, port, target] = record.value.split(" ");
-				const ok = found.some(
-					(srv) =>
-						String(srv.port) === port &&
-						normalize(srv.name) === normalize(target ?? ""),
-				);
-				return ok ? "verified" : found.length ? "mismatch" : "missing";
-			}
-			case "A": {
-				const found = await resolver.resolve4(record.name);
-				return found.length ? "verified" : "missing";
-			}
-			default:
-				return "unknown";
+): Promise<string[]> {
+	switch (record.type) {
+		case "TXT": {
+			const kind = txtKind(record.value);
+			return (await resolver.resolveTxt(record.name))
+				.map((chunks) => chunks.join(""))
+				.filter((value) => txtKind(value) === kind);
 		}
-	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code;
-		if (code === "ENOTFOUND" || code === "ENODATA") return "missing";
-		return "unknown";
+		case "MX":
+			return (await resolver.resolveMx(record.name))
+				.sort((a, b) => a.priority - b.priority)
+				.map((mx) => mx.exchange);
+		case "CNAME":
+			return resolver.resolveCname(record.name);
+		case "SRV":
+			return (await resolver.resolveSrv(record.name)).map(
+				(srv) => `${srv.weight} ${srv.port} ${srv.name}`,
+			);
+		case "A":
+			return resolver.resolve4(record.name);
 	}
 }
 
+async function lookup(
+	resolver: Resolver,
+	record: DnsRecord,
+): Promise<RecordCheck> {
+	let found: string[];
+	try {
+		found = await competing(resolver, record);
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		const absent = code === "ENOTFOUND" || code === "ENODATA";
+		return { status: absent ? "missing" : "unknown", found: [] };
+	}
+	if (found.length === 0) return { status: "missing", found };
+	// The A record of a mail host inside the customer's domain has no value
+	// to compare: the page asks for "your server's IP address".
+	if (record.type === "A") return { status: "verified", found };
+	const ours = (value: string) => normalize(value) === normalize(record.value);
+	// Another MX host or a second SPF policy beside ours still takes mail or
+	// breaks the policy, so ours has to be the only one.
+	return {
+		status: found.every(ours) ? "verified" : "mismatch",
+		found,
+	};
+}
+
 /** Checks each expected record against public DNS. */
-export async function checkRecords(records: DnsRecord[]): Promise<DnsStatus[]> {
-	const resolver = new Resolver({ timeout: 4000, tries: 2 });
-	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+export async function checkRecords(
+	records: DnsRecord[],
+): Promise<RecordCheck[]> {
+	const resolver = publicResolver();
 	return Promise.all(records.map((record) => lookup(resolver, record)));
 }
 
@@ -83,8 +105,7 @@ const zones = new Map<string, { zone: string; at: number }>();
 export async function zoneOf(domainName: string): Promise<string> {
 	const cached = zones.get(domainName);
 	if (cached && Date.now() - cached.at < ZONE_TTL) return cached.zone;
-	const resolver = new Resolver({ timeout: 3000, tries: 1 });
-	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
+	const resolver = publicResolver(3000, 1);
 	const labels = domainName.split(".");
 	// The zone apex is the closest name with its own SOA record. Stop before
 	// the top-level domain.
@@ -114,10 +135,8 @@ export async function hasTxtRecord(
 	name: string,
 	value: string,
 ): Promise<boolean> {
-	const resolver = new Resolver({ timeout: 4000, tries: 2 });
-	resolver.setServers(["1.1.1.1", "8.8.8.8"]);
 	try {
-		const found = (await resolver.resolveTxt(name)).map((chunks) =>
+		const found = (await publicResolver().resolveTxt(name)).map((chunks) =>
 			chunks.join("").trim(),
 		);
 		return found.includes(value);
