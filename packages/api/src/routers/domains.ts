@@ -534,17 +534,23 @@ export const domainsRouter = {
 		.handler(async ({ context, input }): Promise<AutoSetup> => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
 			const zone = await zoneOf(row.name);
-			if (context.mail.domainConnect) {
+			const config = context.mail.domainConnect;
+			if (config) {
 				const step = row.serverId ? "dns" : "ownership";
-				const link = await connectLink(context.mail.domainConnect, {
-					zone,
-					domainName: row.name,
-					records: await recordsToPublish(context, row),
-					redirectUri: `${context.mail.appUrl}/onboarding?step=${step}&domain=${row.id}&connected=1`,
-				}).catch((error) => {
-					console.error(`Domain Connect lookup for ${row.name} failed`, error);
-					return null;
-				});
+				// Any failure here, Amazon SES's included, leaves the other routes.
+				const link = await recordsToPublish(context, row)
+					.then((records) =>
+						connectLink(config, {
+							zone,
+							domainName: row.name,
+							records,
+							redirectUri: `${context.mail.appUrl}/onboarding?step=${step}&domain=${row.id}&connected=1`,
+						}),
+					)
+					.catch((error) => {
+						console.error(`Domain Connect lookup for ${row.name} failed`, error);
+						return null;
+					});
 				if (link) return { kind: "connect", ...link };
 			}
 			const providers = await detectProviders(
