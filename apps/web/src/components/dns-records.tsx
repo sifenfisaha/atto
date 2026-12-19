@@ -19,7 +19,19 @@ export type RecordRowData = {
 	priority: number | null;
 	purpose?: string | null;
 	status?: RecordStatus;
+	/** What public DNS holds at the name for this kind of record, ours included. */
+	found?: string[];
 };
+
+/** Compares DNS values the way the check does. */
+const normalize = (value: string) =>
+	value.replace(/\s+/g, " ").trim().replace(/\.$/, "").toLowerCase();
+
+/** Values found where a record belongs that are not ours, and must go. */
+export function otherValues(record: { value: string; found?: string[] }) {
+	const ours = normalize(record.value);
+	return (record.found ?? []).filter((value) => normalize(value) !== ours);
+}
 
 const STATUS: Record<
 	RecordStatus,
@@ -192,7 +204,33 @@ export function RecordRow({
 					</>
 				) : null}
 			</dl>
+			{record.status === "mismatch" ? <FoundInstead record={record} /> : null}
 		</li>
+	);
+}
+
+/** What DNS answers with in place of (or beside) a record, and what to do. */
+function FoundInstead({ record }: { record: RecordRowData }) {
+	const others = otherValues(record);
+	if (!others.length) return null;
+	const beside = others.length < (record.found?.length ?? 0);
+	const them = others.length === 1 ? "it" : "them";
+	return (
+		<p className="text-muted-foreground text-[12.5px] leading-relaxed">
+			{beside ? "Also found: " : "Found instead: "}
+			{others.map((value, index) => (
+				<span key={value}>
+					{index > 0 ? ", " : null}
+					<span className="text-destructive font-mono text-[12px] break-all">
+						{value}
+					</span>
+				</span>
+			))}
+			.{" "}
+			{beside
+				? `Remove ${them}, so only the value above is left.`
+				: `Replace ${them} with the value above.`}
+		</p>
 	);
 }
 
@@ -214,7 +252,6 @@ export function RecordList({
 		>
 			{records.map((record, index) => (
 				<RecordRow
-					// biome-ignore lint/suspicious/noArrayIndexKey: records have no id and keep their order
 					key={`${record.type}-${record.name}-${index}`}
 					record={record}
 					checking={checking}

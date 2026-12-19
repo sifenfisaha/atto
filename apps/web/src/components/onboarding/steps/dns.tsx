@@ -11,11 +11,16 @@ import {
 	Hourglass,
 	RotateCw,
 	Send,
+	Trash2,
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 
-import { RecordList, type RecordRowData } from "@/components/dns-records";
+import {
+	otherValues,
+	RecordList,
+	type RecordRowData,
+} from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
 import { client } from "@/utils/orpc";
@@ -45,7 +50,26 @@ const rowsFor = (
 		priority: record.priority,
 		purpose: record.purpose,
 		status: record.status,
+		found: record.found,
 	}));
+
+/**
+ * The old records to delete: every value found where one of ours belongs
+ * that isn't ours, once each.
+ */
+function oldRecords(records: CheckedRecord[]) {
+	const seen = new Set<string>();
+	return records.flatMap((record) =>
+		record.status === "mismatch"
+			? otherValues(record).flatMap((value) => {
+					const key = `${record.type} ${record.host} ${value}`;
+					if (seen.has(key)) return [];
+					seen.add(key);
+					return [{ key, type: record.type, host: record.host, value }];
+				})
+			: [],
+	);
+}
 
 export function DnsStep() {
 	const { facts, go, back, finishLater, finishing } = useFlow();
@@ -68,9 +92,7 @@ export function DnsStep() {
 	const optional = records.filter((record) => !record.required);
 	const progress = recordProgress(result);
 	const all = Boolean(result?.verified);
-	const stale = records.filter(
-		(record) => record.status === "mismatch" && record.found.length > 0,
-	);
+	const stale = oldRecords(records);
 	const dns = domain.providers.dns;
 	const mail = domain.providers.mail;
 
@@ -133,7 +155,12 @@ export function DnsStep() {
 			)}
 
 			{stale.length ? (
-				<StaleRecords records={stale} providers={domain.providers} />
+				<StaleRecords
+					records={stale}
+					providers={domain.providers}
+					dnsHost={dns?.name ?? null}
+					mailHost={mail && !mail.here ? mail.name : null}
+				/>
 			) : null}
 
 			{mail && !mail.here && mail.tips.length ? (
@@ -248,7 +275,6 @@ function Progress({
 			>
 				{records.map((record, index) => (
 					<span
-						// biome-ignore lint/suspicious/noArrayIndexKey: records keep their order
 						key={index}
 						className="bg-active relative h-1.5 overflow-hidden rounded-full"
 					>
@@ -383,37 +409,42 @@ function Num({ n }: { n: number }) {
 function StaleRecords({
 	records,
 	providers,
+	dnsHost,
+	mailHost,
 }: {
-	records: CheckedRecord[];
+	records: ReturnType<typeof oldRecords>;
 	providers: Providers;
+	dnsHost: string | null;
+	mailHost: string | null;
 }) {
+	const one = records.length === 1;
 	return (
 		<Note
 			tone="warning"
-			icon={<CircleAlert />}
-			title={`Remove ${records.length === 1 ? "this old record" : "these old records"}`}
+			icon={<Trash2 />}
+			title={`Remove ${one ? "this old record" : "these old records"} first`}
 		>
 			<p>
-				They sit where the new records go and would send mail elsewhere. Delete
-				them, or change their values to the ones below.
+				{one ? "It sits" : "They sit"} where the new records go
+				{mailHost ? ` and still send${one ? "s" : ""} mail to ${mailHost}` : ""}
+				. Delete {one ? "it" : "them"}
+				{dnsHost ? ` in ${dnsHost}` : ""}, then add ours.
 			</p>
-			<ul className="mt-2.5 flex flex-col gap-1.5">
-				{records.flatMap((record) =>
-					record.found.map((value) => (
-						<li
-							key={`${record.type}-${record.name}-${value}`}
-							className="text-foreground flex min-w-0 gap-2 font-mono text-[12.5px]"
-						>
-							<span className="font-semibold">{record.type}</span>
-							<span className="text-muted-foreground">
-								{hostFor(record.host, providers).text || "(empty)"}
-							</span>
-							<span className="min-w-0 break-all line-through decoration-1">
-								{value}
-							</span>
-						</li>
-					)),
-				)}
+			<ul className="mt-2.5 grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 font-mono text-[12.5px]">
+				{records.map((old) => (
+					<li
+						key={old.key}
+						className="text-foreground col-span-3 grid grid-cols-subgrid"
+					>
+						<span className="font-semibold">{old.type}</span>
+						<span className="text-muted-foreground max-w-[16ch] truncate">
+							{hostFor(old.host, providers).text || "(empty)"}
+						</span>
+						<span className="decoration-destructive/70 min-w-0 break-all line-through">
+							{old.value}
+						</span>
+					</li>
+				))}
 			</ul>
 		</Note>
 	);
