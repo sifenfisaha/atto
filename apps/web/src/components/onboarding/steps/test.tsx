@@ -14,6 +14,7 @@ import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
 import { StepFrame } from "../frame";
+import { sendingWait } from "../model";
 import { useCheck, useInbox } from "../queries";
 
 /**
@@ -55,6 +56,9 @@ export function TestStep() {
 	const check = useCheck(domain?.id ?? null, { watch: "sending" });
 	const result = check.data?.ok ? check.data.data : undefined;
 	const sending = result?.sending ?? domain?.sending ?? null;
+	// Amazon SES refuses mail to other providers until it confirms DKIM,
+	// and it can only do that once its DKIM records are in DNS.
+	const blocked = sending === "pending" ? sendingWait(result) : null;
 	const mx = result?.records.find((record) => record.type === "MX");
 
 	const [to, setTo] = useState(() =>
@@ -75,7 +79,7 @@ export function TestStep() {
 
 	if (!domain || !address) return null;
 	const sendTest = () => {
-		if (addressId && to.includes("@") && sending !== "pending")
+		if (addressId && to.includes("@") && !blocked)
 			send.mutate({ addressId, to: to.trim() });
 	};
 	const received = Boolean(message);
@@ -198,9 +202,15 @@ export function TestStep() {
 			<Card
 				icon={<Send />}
 				title="Send"
-				status={sent ? "done" : sending === "pending" ? "blocked" : "waiting"}
+				status={sent ? "done" : blocked ? "blocked" : "waiting"}
 				statusLabel={
-					sent ? "Sent" : sending === "pending" ? "Not ready yet" : "Ready"
+					sent
+						? "Sent"
+						: blocked === "records"
+							? "Waiting on DNS"
+							: blocked
+								? "Waiting on Amazon SES"
+								: "Ready"
 				}
 			>
 				{sent ? (
@@ -231,14 +241,14 @@ export function TestStep() {
 								}}
 								placeholder="you@gmail.com"
 								autoComplete="email"
-								disabled={sending === "pending"}
+								disabled={Boolean(blocked)}
 								className={controlClass}
 							/>
 							<BigButton
 								tone="secondary"
 								onClick={sendTest}
 								loading={send.isPending}
-								disabled={!to.includes("@") || sending === "pending"}
+								disabled={!to.includes("@") || Boolean(blocked)}
 							>
 								<Send />
 								Send test
@@ -252,9 +262,11 @@ export function TestStep() {
 						>
 							{send.error
 								? send.error.message
-								: sending === "pending"
-									? "Amazon SES is still checking your DKIM records, usually a few minutes after they appear. This unlocks by itself."
-									: "It asks for a reply, so answering it tests receiving too."}
+								: blocked === "records"
+									? "Mail to other providers is refused until Amazon SES confirms DKIM, and its DKIM records aren't in DNS yet. Add them in Switch DNS and this unlocks by itself."
+									: blocked
+										? "The DKIM records are in place. Amazon SES is confirming them, usually within minutes. Until then mail to other providers is refused, so this unlocks by itself."
+										: "It asks for a reply, so answering it tests receiving too."}
 						</p>
 					</div>
 				)}

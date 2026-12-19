@@ -97,6 +97,21 @@ export function standing(check: DomainCheck | undefined): Standing {
 }
 
 /**
+ * While Amazon SES has sending pending, what it waits for: its DKIM records
+ * to show up in DNS ("records"), or its own look at them ("confirm").
+ */
+export function sendingWait(check: DomainCheck | undefined) {
+	const keys =
+		check?.records.filter(
+			(record) =>
+				record.type === "CNAME" && record.name.includes("._domainkey."),
+		) ?? [];
+	return keys.some((record) => record.status !== "verified")
+		? "records"
+		: "confirm";
+}
+
+/**
  * What a record does, in the word mail people use for it: MX, SPF, DKIM
  * (the mail server's TXT keys and Amazon SES's CNAMEs alike) or DMARC.
  */

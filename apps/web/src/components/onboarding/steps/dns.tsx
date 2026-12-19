@@ -33,6 +33,7 @@ import {
 	type CheckedRecord,
 	type DomainCheck,
 	recordProgress,
+	sendingWait,
 	unbroken,
 } from "../model";
 import { useCheck } from "../queries";
@@ -204,7 +205,7 @@ export function DnsStep() {
 				</div>
 			) : null}
 
-			<Sending state={result?.sending ?? domain.sending} />
+			<Sending state={result?.sending ?? domain.sending} check={result} />
 		</StepFrame>
 	);
 }
@@ -435,16 +436,30 @@ function StaleRecords({
 	);
 }
 
-function Sending({ state }: { state: DomainCheck["sending"] }) {
+function Sending({
+	state,
+	check,
+}: {
+	state: DomainCheck["sending"];
+	check: DomainCheck | undefined;
+}) {
 	if (state === null) return null;
-	return state === "ready" ? (
-		<Note tone="success" icon={<Send />} title="Sending is ready">
-			Mail from your domain goes out signed through Amazon SES.
+	if (state === "ready")
+		return (
+			<Note tone="success" icon={<Send />} title="Sending is ready">
+				Mail from your domain goes out signed through Amazon SES.
+			</Note>
+		);
+	return sendingWait(check) === "records" ? (
+		<Note icon={<Hourglass />} title="Sending waits for the DKIM records">
+			Amazon SES signs the mail you send. It starts once it finds its DKIM
+			records above in DNS. Until then, mail to other providers is refused.
 		</Note>
 	) : (
 		<Note icon={<Hourglass />} title="Sending turns on by itself">
-			Amazon SES is checking your DKIM records. That usually takes a few minutes
-			after they appear, at most 72 hours.
+			The DKIM records are in place. Amazon SES is confirming them, usually
+			within minutes and at most 72 hours. Until then, mail to other providers
+			is refused.
 		</Note>
 	);
 }
