@@ -8,11 +8,12 @@ import { RecordList, recordRows } from "@/components/dns-records";
 import { BigButton } from "@/components/form";
 import { ease, useReducedMotion } from "@/components/motion";
 import { unbroken } from "@/lib/format";
+import { AutoSetupCard, autoHost } from "../auto-setup";
 import { useFlow } from "../flow";
 import { Note, StepFrame } from "../frame";
 
 import type { Providers } from "../model";
-import { useVerify } from "../queries";
+import { useAutoSetup, useCheckNow, useVerify } from "../queries";
 
 const ADVANCE_MS = 1600;
 
@@ -21,6 +22,10 @@ export function OwnershipStep() {
 	const domain = facts.domain;
 	const [provenAtOpen] = useState(Boolean(domain?.active));
 	const verify = useVerify(domain?.id ?? "", Boolean(domain && !domain.active));
+	const autoSetup = useAutoSetup(domain && !domain.active ? domain : null);
+	const verifyNow = useCheckNow("verify", domain?.id ?? "");
+	const setup = autoSetup.data?.ok ? autoSetup.data.data : null;
+	const auto = autoHost(setup);
 	const result = verify.data;
 	const verifiedNow = Boolean(result?.ok && result.data.verified);
 	const proven = Boolean(domain?.active) || verifiedNow;
@@ -48,7 +53,9 @@ export function OwnershipStep() {
 			description={
 				proven
 					? "Ownership is confirmed. Next, the addresses mail will arrive at."
-					: "Add this TXT record where you manage the domain's DNS. We'll notice it on our own; you don't need to come back and press anything."
+					: auto
+						? `One TXT record proves it. ${auto} can add it for you, or you can add it yourself. We'll notice it on our own either way.`
+						: "Add this TXT record where you manage the domain's DNS. We'll notice it on our own; you don't need to come back and press anything."
 			}
 			onBack={back}
 			onSubmit={() => (proven ? go("addresses") : void verify.refetch())}
@@ -75,18 +82,33 @@ export function OwnershipStep() {
 				<Proven name={domain.name} animate={!provenAtOpen} />
 			) : (
 				<>
-					<RecordList
-						records={recordRows(
-							[
-								{
-									...domain.verification,
-									priority: null,
-									purpose: "Proves ownership",
-								},
-							],
-							domain.providers.dns?.apex,
-						)}
-					/>
+					{setup ? (
+						<AutoSetupCard
+							setup={setup}
+							step="ownership"
+							domain={domain}
+							onApplied={verifyNow}
+						/>
+					) : null}
+					<div>
+						{auto ? (
+							<h2 className="mb-2.5 text-[13px] font-medium">
+								Or add it yourself
+							</h2>
+						) : null}
+						<RecordList
+							records={recordRows(
+								[
+									{
+										...domain.verification,
+										priority: null,
+										purpose: "Proves ownership",
+									},
+								],
+								domain.providers.dns?.apex,
+							)}
+						/>
+					</div>
 					<ProviderHelp
 						providers={domain.providers}
 						name={domain.name}
