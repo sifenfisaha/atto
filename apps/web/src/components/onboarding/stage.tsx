@@ -140,7 +140,7 @@ function Preview() {
 		>
 			<LayoutGroup>
 				<div aria-hidden className="flex flex-col gap-1 p-2 select-none">
-					<PreviewSection id="domain" active={section === "domain"}>
+					<PreviewSection id="domain" focus={section}>
 						<div className="flex items-center gap-3">
 							<span className="border-border bg-hover text-muted-foreground grid size-9 shrink-0 place-items-center rounded-lg border">
 								<Globe className="size-4" />
@@ -176,7 +176,7 @@ function Preview() {
 						</div>
 					</PreviewSection>
 
-					<PreviewSection id="addresses" active={section === "addresses"}>
+					<PreviewSection id="addresses" focus={section}>
 						<p className="text-muted-foreground mb-2 text-[11.5px] font-medium">
 							Addresses
 						</p>
@@ -216,7 +216,7 @@ function Preview() {
 						)}
 					</PreviewSection>
 
-					<PreviewSection id="records" active={section === "records"}>
+					<PreviewSection id="records" focus={section}>
 						<div className="mb-2 flex items-center">
 							<p className="text-muted-foreground text-[11.5px] font-medium">
 								DNS records
@@ -260,7 +260,7 @@ function Preview() {
 						</div>
 					</PreviewSection>
 
-					<PreviewSection id="inbox" active={section === "inbox"}>
+					<PreviewSection id="inbox" focus={section}>
 						<p className="text-muted-foreground mb-2 text-[11.5px] font-medium">
 							Inbox
 						</p>
@@ -304,16 +304,21 @@ function Preview() {
 	);
 }
 
+/**
+ * A part of the window. The one the current step is about is highlighted and
+ * the rest step back; with no step in focus (the end), every part reads fully.
+ */
 function PreviewSection({
 	id,
-	active,
+	focus,
 	children,
 }: {
 	id: Section;
-	active: boolean;
+	focus: Section | null;
 	children: React.ReactNode;
 }) {
 	const reduce = useReducedMotion();
+	const active = focus === id;
 	return (
 		<div data-section={id} className="relative rounded-lg px-3 py-3">
 			{active ? (
@@ -330,7 +335,7 @@ function PreviewSection({
 			<div
 				className={cn(
 					"relative transition-opacity duration-300",
-					active ? "opacity-100" : "opacity-60",
+					focus === null || active ? "opacity-100" : "opacity-60",
 				)}
 			>
 				{children}
