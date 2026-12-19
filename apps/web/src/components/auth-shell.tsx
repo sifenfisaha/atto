@@ -71,8 +71,12 @@ export function SplitShell({
 
 				<main
 					className={cn(
-						"mx-auto flex w-full flex-1 flex-col px-5 pt-8 pb-10 lg:justify-center lg:pt-0 lg:pb-16",
-						width === "auth" ? "max-w-[400px]" : "max-w-[560px]",
+						"mx-auto flex w-full flex-1 flex-col px-5 pt-8 pb-10",
+						// A form is centred; the setup's steps share one top edge, so
+						// moving between them never shifts the heading.
+						width === "auth"
+							? "max-w-[400px] lg:justify-center lg:pt-0 lg:pb-16"
+							: "max-w-[560px] lg:pt-[max(16px,7vh)] lg:pb-16",
 					)}
 				>
 					{children}

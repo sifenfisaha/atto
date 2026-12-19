@@ -220,58 +220,66 @@ export function AddressesStep() {
 										message && "border-destructive/40",
 									)}
 								>
-									<div className="grid gap-2.5 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_auto]">
-										<div className="relative">
-											<label htmlFor={`${row.id}-local`} className="sr-only">
-												Address {index + 1}
+									<div className="flex items-start gap-2">
+										<div className="grid min-w-0 flex-1 gap-2">
+											{/* One control that reads as the whole address. */}
+											<div
+												className={cn(
+													controlClass,
+													"flex items-center gap-0 px-0 focus-within:border-ring focus-within:shadow-[0_0_0_3px_color-mix(in_oklab,var(--ring)_18%,transparent)]",
+													message && "border-destructive",
+												)}
+											>
+												<label htmlFor={`${row.id}-local`} className="sr-only">
+													Address {index + 1}, before @{domain.name}
+												</label>
+												<input
+													id={`${row.id}-local`}
+													value={row.local}
+													autoFocus={index === rows.length - 1 && index > 0}
+													disabled={state.kind === "saving"}
+													autoCapitalize="none"
+													spellCheck={false}
+													placeholder="name"
+													aria-invalid={message ? true : undefined}
+													aria-describedby={
+														message ? `${row.id}-error` : undefined
+													}
+													onChange={(event) =>
+														update(row.id, {
+															local: event.target.value
+																.toLowerCase()
+																.replace(/\s/g, ""),
+														})
+													}
+													size={Math.max(row.local.length, 4)}
+													className="h-full max-w-[60%] min-w-[4ch] shrink-0 bg-transparent pl-3.5 font-medium outline-none"
+												/>
+												<span className="text-muted-foreground min-w-0 truncate pr-3.5">
+													@{domain.name}
+												</span>
+											</div>
+											<label className="flex items-center gap-3">
+												<span className="text-muted-foreground w-[4.5rem] shrink-0 text-[13px]">
+													Shown as
+												</span>
+												<input
+													value={row.name}
+													disabled={state.kind === "saving"}
+													placeholder="Name people see"
+													onChange={(event) =>
+														update(row.id, { name: event.target.value })
+													}
+													className={cn(controlClass, "h-10 text-[14px]")}
+												/>
 											</label>
-											<input
-												id={`${row.id}-local`}
-												value={row.local}
-												autoFocus={index === rows.length - 1 && index > 0}
-												disabled={state.kind === "saving"}
-												autoCapitalize="none"
-												spellCheck={false}
-												placeholder="name"
-												aria-invalid={message ? true : undefined}
-												aria-describedby={message ? `${row.id}-error` : undefined}
-												onChange={(event) =>
-													update(row.id, {
-														local: event.target.value.toLowerCase().replace(/\s/g, ""),
-													})
-												}
-												className={cn(controlClass, "pr-[calc(var(--suffix)+18px)]")}
-												style={
-													{
-														"--suffix": `${domain.name.length + 1}ch`,
-													} as React.CSSProperties
-												}
-											/>
-											<span className="text-muted-foreground pointer-events-none absolute top-1/2 right-3.5 max-w-[60%] -translate-y-1/2 truncate text-[14px]">
-												@{domain.name}
-											</span>
-										</div>
-										<div>
-											<label htmlFor={`${row.id}-name`} className="sr-only">
-												Name shown on address {index + 1}
-											</label>
-											<input
-												id={`${row.id}-name`}
-												value={row.name}
-												disabled={state.kind === "saving"}
-												placeholder="Name people see"
-												onChange={(event) =>
-													update(row.id, { name: event.target.value })
-												}
-												className={controlClass}
-											/>
 										</div>
 										<button
 											type="button"
 											aria-label={`Remove ${row.local || "this"} address`}
 											onClick={() => remove(row.id)}
 											disabled={state.kind === "saving"}
-											className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground grid size-11 place-items-center justify-self-end rounded-lg disabled:opacity-50 max-sm:hidden"
+											className="focus-ring text-muted-foreground hover:bg-hover hover:text-foreground grid size-11 shrink-0 place-items-center rounded-lg disabled:opacity-50"
 										>
 											<X className="size-4" />
 										</button>
@@ -284,18 +292,6 @@ export function AddressesStep() {
 											{message}
 										</p>
 									) : null}
-									<div className="text-muted-foreground mt-2 flex items-center gap-2 px-0.5 text-[12.5px] sm:hidden">
-										<span className="min-w-0 truncate">
-											{row.local || "name"}@{domain.name}
-										</span>
-										<button
-											type="button"
-											onClick={() => remove(row.id)}
-											className="focus-ring text-foreground ml-auto rounded px-1 py-1 font-medium"
-										>
-											Remove
-										</button>
-									</div>
 								</div>
 							</motion.li>
 						);

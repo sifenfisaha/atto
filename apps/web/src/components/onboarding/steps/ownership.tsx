@@ -10,7 +10,7 @@ import { ease } from "@/components/motion";
 
 import { useFlow } from "../flow";
 import { Note, StepFrame } from "../frame";
-import { hostFor, type Providers } from "../model";
+import { hostFor, type Providers, unbroken } from "../model";
 import { useVerify } from "../queries";
 
 const ADVANCE_MS = 1600;
@@ -41,7 +41,11 @@ export function OwnershipStep() {
 
 	return (
 		<StepFrame
-			title={proven ? `${domain.name} is yours` : `Prove you own ${domain.name}`}
+			title={
+				proven
+					? `${unbroken(domain.name)} is yours`
+					: `Prove you own ${unbroken(domain.name)}`
+			}
 			description={
 				proven
 					? "Ownership is confirmed. Next, the addresses mail will arrive at."

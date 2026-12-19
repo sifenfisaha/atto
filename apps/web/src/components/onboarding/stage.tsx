@@ -63,9 +63,9 @@ function copyFor(step: StepId, domain: string | null, dnsHost: string | null) {
 			};
 		case "done":
 			return {
-				title: `${name}'s mail`,
+				title: "Your mail",
 				accent: "now runs here.",
-				body: "Records keep being checked in the background. The Domains page shows them any time.",
+				body: `Records for ${name} keep being checked in the background. The Domains page shows them any time.`,
 			};
 	}
 }

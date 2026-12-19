@@ -28,6 +28,7 @@ import {
 	hostFor,
 	type Providers,
 	recordProgress,
+	unbroken,
 } from "../model";
 import { useCheck } from "../queries";
 import { ProviderHelp } from "./ownership";
@@ -75,7 +76,7 @@ export function DnsStep() {
 
 	return (
 		<StepFrame
-			title={all ? "Every record is in place" : `Switch ${domain.name}'s mail to Atto`}
+			title={all ? "Every record is in place" : `Switch ${unbroken(domain.name)}'s mail to Atto`}
 			description={
 				all
 					? "Mail for your domain now comes here. One last thing: try it."

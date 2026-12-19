@@ -93,6 +93,9 @@ export function hostFor(host: string, providers: Providers | null) {
 		: { text: "@", apex: true };
 }
 
+/** A domain for a heading: its hyphens don't break the line. */
+export const unbroken = (name: string) => name.replaceAll("-", "‑");
+
 /** A local part someone might want: lowercase letters, digits, dots. */
 export function slugLocal(value: string) {
 	return value
