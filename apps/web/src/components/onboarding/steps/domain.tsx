@@ -19,7 +19,7 @@ import { client } from "@/utils/orpc";
 
 import { useFlow } from "../flow";
 import { StepFrame } from "../frame";
-import { parseDomain } from "../model";
+import { dnsHostLabel, parseDomain } from "../model";
 import { useInspect } from "../queries";
 
 /** Waits for typing to settle before asking the server about a name. */
@@ -140,15 +140,7 @@ function ChooseDomain() {
 									icon={<Server />}
 									loading={looking && !result}
 									label="DNS host"
-									value={
-										result
-											? result.providers.dns
-												? `DNS at ${result.providers.dns.name}`
-												: result.providers.nameservers.length
-													? `DNS at ${result.providers.nameservers[0]}`
-													: "We couldn't find its DNS servers"
-											: null
-									}
+									value={result ? dnsHostLabel(result.providers) : null}
 									detail={
 										result &&
 										!result.providers.dns &&
@@ -306,9 +298,7 @@ function ClaimedDomain() {
 				<div className="min-w-0 flex-1">
 					<p className="truncate text-[15px] font-medium">{domain.name}</p>
 					<p className="text-muted-foreground truncate text-[13px]">
-						{domain.providers.dns
-							? `DNS at ${domain.providers.dns.name}`
-							: "DNS host not recognised"}
+						{dnsHostLabel(domain.providers)}
 						{domain.providers.mail && !domain.providers.mail.here
 							? ` · Mail at ${domain.providers.mail.name}`
 							: ""}

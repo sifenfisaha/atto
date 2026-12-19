@@ -9,8 +9,14 @@ import { StageCopy, Window } from "@/components/stage";
 import { Avatar } from "@/components/ui";
 
 import { useFlow } from "./flow";
-import { indexOf, parseDomain, recordProgress, type StepId } from "./model";
-import { useCheck } from "./queries";
+import {
+	dnsHostLabel,
+	indexOf,
+	parseDomain,
+	recordProgress,
+	type StepId,
+} from "./model";
+import { useCheck, useInspect } from "./queries";
 
 type Section = "domain" | "addresses" | "records" | "inbox";
 
@@ -91,6 +97,10 @@ function Preview() {
 	const section = SECTION_FOR[step];
 	const typed = parseDomain(drafts.domain);
 	const domain = facts.domain?.name ?? typed;
+	// Until the domain is claimed, what the domain step has looked up so far.
+	const inspect = useInspect(facts.domain ? null : typed, { enabled: false });
+	const inspected = inspect.data?.ok ? inspect.data.data : null;
+	const providers = facts.domain?.providers ?? inspected?.providers ?? null;
 	const check = useCheck(facts.domain?.id ?? null, {
 		enabled: indexOf(step) >= indexOf("dns"),
 	});
@@ -141,11 +151,13 @@ function Preview() {
 									<Placeholder className="w-32" />
 								)}
 								<p className="text-muted-foreground truncate text-[12px]">
-									{facts.domain?.providers.dns
-										? `DNS at ${facts.domain.providers.dns.name}`
-										: domain
-											? "Looking up its DNS"
-											: "Your domain goes here"}
+									{providers
+										? dnsHostLabel(providers)
+										: !domain
+											? "Your domain goes here"
+											: inspect.data
+												? "We couldn't look up its DNS"
+												: "Looking up its DNS"}
 								</p>
 							</div>
 							{facts.domain?.active ? (

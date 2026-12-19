@@ -42,8 +42,7 @@ export function useCheck(
 		staleTime: 5_000,
 		refetchInterval: (query) => {
 			const result = query.state.data;
-			if (!watch || (result?.ok && WAITS_FOR[watch](result.data)))
-				return false;
+			if (!watch || (result?.ok && WAITS_FOR[watch](result.data))) return false;
 			return CHECK_MS;
 		},
 		refetchOnWindowFocus: Boolean(watch),
@@ -67,12 +66,18 @@ export function useVerify(domainId: string, enabled: boolean) {
 	});
 }
 
-/** What we can tell about a domain before it is claimed. */
-export function useInspect(name: string | null) {
+/**
+ * What we can tell about a domain before it is claimed. With `enabled` off it
+ * only reads what the domain step already looked up.
+ */
+export function useInspect(
+	name: string | null,
+	{ enabled = true }: { enabled?: boolean } = {},
+) {
 	return useQuery({
 		queryKey: ["onboarding", "inspect", name],
 		queryFn: () => quiet(client.domains.inspect({ name: name as string })),
-		enabled: Boolean(name),
+		enabled: enabled && Boolean(name),
 		staleTime: 60_000,
 	});
 }

@@ -91,6 +91,13 @@ export function hostFor(host: string, providers: Providers | null) {
 		: { text: "@", apex: true };
 }
 
+/** Where a domain's DNS is hosted, in a few words. */
+export function dnsHostLabel(providers: Providers) {
+	if (providers.dns) return `DNS at ${providers.dns.name}`;
+	if (providers.nameservers[0]) return `DNS at ${providers.nameservers[0]}`;
+	return "We couldn't find its DNS servers";
+}
+
 /** A domain for a heading: its hyphens don't break the line. */
 export const unbroken = (name: string) => name.replaceAll("-", "‑");
 
