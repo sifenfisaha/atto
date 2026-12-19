@@ -398,24 +398,43 @@ export async function getThread(
 		.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
 }
 
-/** Messages that arrived in the inbox after a moment, newest first. */
-export async function inboxSince(
+/**
+ * Messages delivered after a moment, newest first. Looks in Junk as well as
+ * the inbox: the spam filter can file a first message from a new sender
+ * there, and it still arrived.
+ */
+export async function receivedSince(
 	client: JmapClient,
 	after: Date,
 	limit = 10,
-): Promise<{ from: Address[]; subject: string; receivedAt: string }[]> {
+): Promise<
+	{ from: Address[]; subject: string; receivedAt: string; junk: boolean }[]
+> {
 	const { accountId } = await client.session();
 	const boxes = await client.request([
-		["Mailbox/query", { accountId, filter: { role: "inbox" } }, "b"],
+		["Mailbox/get", { accountId, ids: null, properties: ["role"] }, "b"],
 	]);
-	const inboxId = (boxes.get("b")?.ids as string[] | undefined)?.[0];
-	if (!inboxId) return [];
+	const roles = new Map(
+		((boxes.get("b")?.list ?? []) as { id: string; role?: string | null }[])
+			.filter((box) => box.role === "inbox" || box.role === "junk")
+			.map((box) => [box.id, box.role]),
+	);
+	if (roles.size === 0) return [];
 	const result = await client.request([
 		[
 			"Email/query",
 			{
 				accountId,
-				filter: { inMailbox: inboxId, after: after.toISOString() },
+				filter: {
+					operator: "AND",
+					conditions: [
+						{ after: after.toISOString() },
+						{
+							operator: "OR",
+							conditions: [...roles.keys()].map((id) => ({ inMailbox: id })),
+						},
+					],
+				},
 				sort: [{ property: "receivedAt", isAscending: false }],
 				limit,
 			},
@@ -426,7 +445,7 @@ export async function inboxSince(
 			{
 				accountId,
 				"#ids": { resultOf: "q", name: "Email/query", path: "/ids" },
-				properties: ["from", "subject", "receivedAt"],
+				properties: ["from", "subject", "receivedAt", "mailboxIds"],
 			},
 			"m",
 		],
@@ -435,12 +454,16 @@ export async function inboxSince(
 		from?: unknown;
 		subject?: string | null;
 		receivedAt: string;
+		mailboxIds?: Record<string, boolean>;
 	}[];
 	return list
 		.map((email) => ({
 			from: addresses(email.from),
 			subject: email.subject ?? "",
 			receivedAt: email.receivedAt,
+			junk: !Object.keys(email.mailboxIds ?? {}).some(
+				(id) => roles.get(id) === "inbox",
+			),
 		}))
 		.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 }

@@ -1,7 +1,7 @@
 import type { Database } from "@mail/db";
 import { mailbox } from "@mail/db/schema/mail";
 import { domain, workspace, workspaceMember } from "@mail/db/schema/workspace";
-import { inboxSince } from "@mail/jmap/mail";
+import { receivedSince } from "@mail/jmap/mail";
 import { and, asc, count, eq, isNull, like } from "drizzle-orm";
 import { z } from "zod";
 
@@ -110,8 +110,10 @@ export const onboardingRouter = {
 	}),
 
 	/**
-	 * The newest message from someone else that reached the address's inbox
-	 * after `since`, or null while none has. Polled during the test step.
+	 * The newest message from someone else that reached the address after
+	 * `since`, or null while none has. Polled during the test step. `junk` is
+	 * true when the spam filter filed it in Junk: it still arrived, but the
+	 * person should know where to find it.
 	 */
 	inbox: workspaceProcedure
 		.input(z.object({ addressId: z.string(), since: z.date() }))
@@ -127,7 +129,7 @@ export const onboardingRouter = {
 				address.id,
 			);
 			const own = address.email.toLowerCase();
-			const message = (await inboxSince(client, input.since)).find(
+			const message = (await receivedSince(client, input.since)).find(
 				(email) => email.from[0] && email.from[0].email.toLowerCase() !== own,
 			);
 			return {
@@ -139,6 +141,7 @@ export const onboardingRouter = {
 							},
 							subject: message.subject,
 							receivedAt: message.receivedAt,
+							junk: message.junk,
 						}
 					: null,
 			};
