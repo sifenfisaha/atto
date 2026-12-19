@@ -3,7 +3,7 @@
 import { cn } from "@mail/ui/lib/utils";
 import { ArrowRight, Check, Info, Plus, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { BigButton, controlClass, FormError } from "@/components/form";
 import { ease } from "@/components/motion";
@@ -46,8 +46,12 @@ export function AddressesStep() {
 		facts.limits.maxAddresses - facts.limits.addressesUsed - rows.length,
 	);
 
-	// Start with one address to fill in: their first name, or hello@.
+	// Start with one address to fill in: their first name, or hello@. Only on
+	// arrival: rows emptied by creating them must not seed a new one.
+	const seeded = useRef(false);
 	useEffect(() => {
+		if (seeded.current) return;
+		seeded.current = true;
 		if (rows.length || facts.addresses.length) return;
 		setDrafts((current) => ({
 			...current,
