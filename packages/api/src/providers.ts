@@ -36,6 +36,11 @@ export type Providers = {
 type DnsHostEntry = Omit<DnsHost, "dnsUrl"> & {
 	/** Matches one of the zone's nameservers. */
 	ns: RegExp;
+	/**
+	 * Matches the zone's SOA mailbox, for a provider whose nameservers are
+	 * shared with others (Netlify runs on NS1's).
+	 */
+	soa?: RegExp;
 	dnsUrl: ((zone: string) => string) | null;
 };
 
@@ -50,21 +55,80 @@ const under = (...hosts: string[]) =>
 		`(^|\\.)(${hosts.map((host) => host.replaceAll(".", "\\.")).join("|")})$`,
 	);
 
-const CLOUDFLARE_DKIM_TIP =
-	"Set every CNAME record to DNS only (grey cloud). A proxied DKIM record cannot be verified.";
-
+/**
+ * Checked in order, and a zone can use nameservers of more than one
+ * provider, so a provider whose nameservers are unique to it comes before one
+ * whose nameservers it shares (Squarespace also uses NS1's and Google's).
+ * Facts are from each provider's own documentation, checked 2026-12-19.
+ */
 export const DNS_HOSTS: DnsHostEntry[] = [
 	{
 		id: "cloudflare",
 		name: "Cloudflare",
-		ns: under("ns.cloudflare.com"),
-		dnsUrl: (zone) => `https://dash.cloudflare.com/?to=/:account/${zone}/dns`,
+		ns: under(
+			"ns.cloudflare.com",
+			"foundationdns.com",
+			"foundationdns.net",
+			"foundationdns.org",
+		),
+		// Cloudflare's documented deep link: it asks which account and domain.
+		dnsUrl: () => "https://dash.cloudflare.com/?to=/:account/:zone/dns/records",
 		zoneImport: {
 			path: "DNS → Records → Import and Export → Import DNS records",
 			note: "Leave “Proxy imported DNS records” off.",
 		},
 		apex: "@",
-		tips: [CLOUDFLARE_DKIM_TIP],
+		tips: [
+			"Set every CNAME record to DNS only (grey cloud). Cloudflare's proxy hides a DKIM record from the servers that check it.",
+		],
+	},
+	{
+		id: "squarespace",
+		name: "Squarespace",
+		ns: under("squarespacedns.com", "systemdns.com"),
+		dnsUrl: () => "https://account.squarespace.com/domains",
+		zoneImport: null,
+		apex: "@",
+		tips: ["Add each record as a custom record on the domain's DNS page."],
+	},
+	{
+		id: "netlify",
+		name: "Netlify",
+		ns: /(^|\.)dns\d\.p\d+\.nsone\.net$/,
+		soa: /netlify/,
+		dnsUrl: null,
+		zoneImport: null,
+		apex: "@",
+		tips: [],
+	},
+	{
+		id: "route53",
+		name: "Amazon Route 53",
+		ns: /(^|\.)awsdns-\d+\.(com|net|org|co\.uk)$/,
+		dnsUrl: () => "https://console.aws.amazon.com/route53/v2/hostedzones",
+		zoneImport: {
+			path: "Hosted zones → your domain → Import zone file",
+			note: "Paste the file's contents. The import stops if the zone already has a record with the same name and type, such as a TXT record on the domain itself; add those by hand.",
+		},
+		apex: "",
+		tips: [
+			"Enter an MX value as priority and host together, like 10 mx.example.com.",
+			"Put each TXT value in double quotes. All TXT values for one name share one record, one per line.",
+		],
+	},
+	{
+		// Domains moved from Google Domains to Squarespace kept these
+		// nameservers, and nothing in DNS tells the two apart.
+		id: "google-cloud-dns",
+		name: "Google Cloud DNS or Squarespace",
+		ns: /(^|\.)ns-cloud-[a-z]\d+\.googledomains\.com$/,
+		dnsUrl: null,
+		zoneImport: null,
+		apex: "@",
+		tips: [
+			"Bought the domain through Google Domains? Its records are now at Squarespace, on the domain's DNS page.",
+			"In Google Cloud DNS, leave the DNS name empty for the domain itself and end MX hosts with a dot.",
+		],
 	},
 	{
 		id: "godaddy",
@@ -78,47 +142,14 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 	{
 		id: "namecheap",
 		name: "Namecheap",
-		ns: under("registrar-servers.com"),
-		dnsUrl: (zone) =>
-			`https://ap.www.namecheap.com/Domains/DomainControlPanel/${zone}/advancedns`,
-		zoneImport: null,
-		apex: "@",
-		tips: [
-			"Set Mail Settings to Custom MX on the Advanced DNS page before adding the MX record.",
-		],
-	},
-	{
-		id: "route53",
-		name: "Amazon Route 53",
-		ns: /(^|\.)awsdns-\d+\.(com|net|org|co\.uk)$/,
-		dnsUrl: () => "https://console.aws.amazon.com/route53/v2/hostedzones",
-		zoneImport: {
-			path: "Hosted zones → your domain → Import zone file",
-			note: null,
-		},
-		apex: "",
-		tips: [
-			"Leave Record name empty for the domain itself.",
-			"Enter an MX value as priority and host together, like 10 mx.example.com.",
-		],
-	},
-	{
-		id: "google-cloud-dns",
-		name: "Google Cloud DNS",
-		ns: /(^|\.)ns-cloud-[a-z]\d+\.googledomains\.com$/,
-		dnsUrl: () => "https://console.cloud.google.com/net-services/dns/zones",
-		zoneImport: null,
-		apex: "",
-		tips: [],
-	},
-	{
-		id: "squarespace",
-		name: "Squarespace",
-		ns: under("squarespacedns.com"),
+		ns: under("registrar-servers.com", "namecheaphosting.com"),
 		dnsUrl: null,
 		zoneImport: null,
 		apex: "@",
-		tips: [],
+		tips: [
+			"Records are under Domain List → Manage → Advanced DNS.",
+			"Set Mail Settings to Custom MX there before adding the MX record. Namecheap only saves MX records in that mode.",
+		],
 	},
 	{
 		id: "porkbun",
@@ -127,32 +158,24 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		dnsUrl: null,
 		zoneImport: null,
 		apex: "",
-		tips: [],
+		tips: [
+			"Delete Porkbun's email forwarding MX records (fwd1 and fwd2.porkbun.com) before adding the new one.",
+		],
 	},
 	{
 		id: "vercel",
 		name: "Vercel",
 		ns: under("vercel-dns.com"),
-		dnsUrl: null,
+		dnsUrl: () => "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fdomains",
 		zoneImport: null,
 		apex: "",
-		tips: [],
-	},
-	{
-		id: "netlify",
-		name: "Netlify",
-		ns: /(^|\.)dns\d\.p\d+\.nsone\.net$/,
-		dnsUrl: null,
-		zoneImport: null,
-		apex: "@",
 		tips: [],
 	},
 	{
 		id: "digitalocean",
 		name: "DigitalOcean",
 		ns: under("digitalocean.com"),
-		dnsUrl: (zone) =>
-			`https://cloud.digitalocean.com/networking/domains/${zone}`,
+		dnsUrl: () => "https://cloud.digitalocean.com/networking/domains",
 		zoneImport: null,
 		apex: "@",
 		tips: [],
@@ -161,10 +184,15 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "hetzner",
 		name: "Hetzner",
 		ns: under("ns.hetzner.com", "ns.hetzner.de"),
-		dnsUrl: null,
-		zoneImport: { path: "DNS → your zone → Import zone file", note: null },
+		dnsUrl: () => "https://console.hetzner.com",
+		zoneImport: {
+			path: "DNS → your zone → Actions → Edit zone file",
+			note: "Paste the file's records at the end. Keep the records already there.",
+		},
 		apex: "@",
-		tips: [],
+		tips: [
+			"End MX and CNAME targets with a dot, or Hetzner adds your domain to them.",
+		],
 	},
 	{
 		id: "namecom",
@@ -179,8 +207,11 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		id: "hostinger",
 		name: "Hostinger",
 		ns: under("dns-parking.com"),
-		dnsUrl: null,
-		zoneImport: null,
+		dnsUrl: () => "https://hpanel.hostinger.com/domains",
+		zoneImport: {
+			path: "Domains → Manage → DNS / Nameservers → Import/Export",
+			note: "Choose Append. Replace deletes every record already there, mail included.",
+		},
 		apex: "@",
 		tips: [],
 	},
@@ -191,7 +222,9 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		dnsUrl: null,
 		zoneImport: null,
 		apex: "@",
-		tips: [],
+		tips: [
+			"If an IONOS mail service uses this domain, deactivate its MX record before adding the new one.",
+		],
 	},
 	{
 		id: "ovh",
@@ -199,7 +232,7 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		ns: under("ovh.net", "ovh.ca", "anycast.me"),
 		dnsUrl: null,
 		zoneImport: null,
-		apex: "",
+		apex: "@",
 		tips: [],
 	},
 	{
@@ -212,6 +245,9 @@ export const DNS_HOSTS: DnsHostEntry[] = [
 		tips: [],
 	},
 ];
+
+const SWITCH_MX_TIP =
+	"Set Mail Settings to Custom MX in Advanced DNS before adding the new MX record.";
 
 export const MAIL_HOSTS: MailHostEntry[] = [
 	{
@@ -229,14 +265,16 @@ export const MAIL_HOSTS: MailHostEntry[] = [
 	{
 		id: "zoho",
 		name: "Zoho Mail",
-		mx: /(^|\.)zoho\.(com|eu|in|com\.au|com\.cn|jp|sa)$|(^|\.)zohocloud\.ca$/,
+		mx: /(^|\.)(zoho\.(com|eu|in|com\.au|jp|uk|sa|ae|com\.cn)|zohocloud\.ca|mgovcloud\.in)$/,
 		tips: [],
 	},
 	{
 		id: "icloud",
 		name: "iCloud Mail",
 		mx: under("mail.icloud.com"),
-		tips: [],
+		tips: [
+			"In iCloud settings, choose Stop using this domain under Custom Email Domain, then remove Apple's records.",
+		],
 	},
 	{
 		id: "proton",
@@ -255,7 +293,8 @@ export const MAIL_HOSTS: MailHostEntry[] = [
 		name: "Cloudflare Email Routing",
 		mx: under("mx.cloudflare.net"),
 		tips: [
-			"Cloudflare locks the MX records Email Routing added. Turn Email Routing off before replacing them.",
+			"Cloudflare locks the records Email Routing added. Unlock them under Email Routing → Settings before you replace them.",
+			"Turn Email Routing off once mail arrives here.",
 		],
 	},
 	{
@@ -274,12 +313,18 @@ export const MAIL_HOSTS: MailHostEntry[] = [
 		id: "namecheap-private-email",
 		name: "Namecheap Private Email",
 		mx: under("privateemail.com"),
-		tips: [],
+		tips: [SWITCH_MX_TIP],
 	},
 	{
 		id: "namecheap-forwarding",
 		name: "Namecheap email forwarding",
 		mx: /(^|\.)eforward\d+\.registrar-servers\.com$/,
+		tips: [SWITCH_MX_TIP],
+	},
+	{
+		id: "namecheap-hosting",
+		name: "Namecheap hosting",
+		mx: under("jellyfish.systems"),
 		tips: [],
 	},
 	{
@@ -289,8 +334,15 @@ export const MAIL_HOSTS: MailHostEntry[] = [
 		tips: [],
 	},
 	{
+		id: "titan",
+		name: "Titan Mail",
+		mx: under("titan.email"),
+		tips: [],
+	},
+	{
+		// SES receiving uses the same hosts, so MX cannot tell them apart.
 		id: "amazon-workmail",
-		name: "Amazon WorkMail",
+		name: "Amazon WorkMail or SES",
 		mx: /(^|\.)inbound-smtp\.[a-z0-9-]+\.amazonaws\.com$/,
 		tips: [],
 	},
@@ -300,24 +352,41 @@ export const MAIL_HOSTS: MailHostEntry[] = [
 		mx: under("migadu.com"),
 		tips: [],
 	},
+	{
+		id: "porkbun-forwarding",
+		name: "Porkbun email forwarding",
+		mx: under("porkbun.com"),
+		tips: [],
+	},
+	{
+		id: "gandi-mail",
+		name: "Gandi Mail",
+		mx: under("mail.gandi.net"),
+		tips: [],
+	},
 ];
 
 const clean = (host: string) => host.trim().replace(/\.$/, "").toLowerCase();
 
 /**
  * Names the providers behind a zone's nameservers and a domain's MX hosts.
- * `mailHost` is this service's own MX host, when it has one.
+ * `soa` is the zone's SOA mailbox; `mailHost` is this service's own MX host,
+ * when it has one.
  */
 export function matchProviders(input: {
 	zone: string;
 	nameservers: string[];
+	soa: string | null;
 	mx: string[];
 	mailHost: string | null;
 }): Providers {
 	const nameservers = input.nameservers.map(clean);
 	const mx = input.mx.map(clean);
-	const dnsEntry = DNS_HOSTS.find((entry) =>
-		nameservers.some((ns) => entry.ns.test(ns)),
+	const soa = input.soa ? clean(input.soa) : "";
+	const dnsEntry = DNS_HOSTS.find(
+		(entry) =>
+			nameservers.some((ns) => entry.ns.test(ns)) &&
+			(!entry.soa || entry.soa.test(soa)),
 	);
 	const here = input.mailHost ? mx.includes(clean(input.mailHost)) : false;
 	const mailEntry = here
@@ -335,7 +404,7 @@ export function matchProviders(input: {
 				}
 			: null,
 		mail: here
-			? { id: "here", name: PRODUCT, here: true, tips: [] }
+			? { id: "atto", name: PRODUCT, here: true, tips: [] }
 			: mailEntry
 				? {
 						id: mailEntry.id,
@@ -350,45 +419,54 @@ export function matchProviders(input: {
 }
 
 const LOOKUP_TTL = 10 * 60_000;
-const lookups = new Map<string, { hosts: string[]; at: number }>();
+const lookups = new Map<string, { values: string[]; at: number }>();
 
 /**
- * Hostnames from one DNS lookup, cached for ten minutes. A name that does not
+ * Values from one DNS lookup, cached for ten minutes. A name that does not
  * exist answers with none; a lookup that fails is not cached.
  */
-async function cachedHosts(
+async function cached(
 	key: string,
 	resolve: () => Promise<string[]>,
 ): Promise<string[]> {
-	const cached = lookups.get(key);
-	if (cached && Date.now() - cached.at < LOOKUP_TTL) return cached.hosts;
-	let hosts: string[];
+	const hit = lookups.get(key);
+	if (hit && Date.now() - hit.at < LOOKUP_TTL) return hit.values;
+	let values: string[];
 	try {
-		hosts = await resolve();
+		values = await resolve();
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code !== "ENOTFOUND" && code !== "ENODATA") return [];
-		hosts = [];
+		values = [];
 	}
 	if (lookups.size > 5000) lookups.clear();
-	lookups.set(key, { hosts, at: Date.now() });
-	return hosts;
+	lookups.set(key, { values, at: Date.now() });
+	return values;
 }
 
-/** Looks up who hosts a domain's DNS (from its zone's NS) and its mail (from its MX). */
+/** Looks up who hosts a domain's DNS (from its zone) and its mail (from its MX). */
 export async function detectProviders(
 	name: string,
 	zone: string,
 	mailHost: string | null,
 ): Promise<Providers> {
 	const resolver = publicResolver(3000, 1);
-	const [nameservers, mx] = await Promise.all([
-		cachedHosts(`ns:${zone}`, () => resolver.resolveNs(zone)),
-		cachedHosts(`mx:${name}`, async () =>
+	const [nameservers, soa, mx] = await Promise.all([
+		cached(`ns:${zone}`, () => resolver.resolveNs(zone)),
+		cached(`soa:${zone}`, async () => [
+			(await resolver.resolveSoa(zone)).hostmaster,
+		]),
+		cached(`mx:${name}`, async () =>
 			(await resolver.resolveMx(name))
 				.sort((a, b) => a.priority - b.priority)
 				.map((record) => record.exchange),
 		),
 	]);
-	return matchProviders({ zone, nameservers, mx, mailHost });
+	return matchProviders({
+		zone,
+		nameservers,
+		soa: soa[0] ?? null,
+		mx,
+		mailHost,
+	});
 }
