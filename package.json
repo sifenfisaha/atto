@@ -48,6 +48,7 @@
 		"backup:pull": "./scripts/backup-pull.sh",
 		"mail:relay": "bun scripts/mail-relay.ts",
 		"dev:verify-domain": "bun scripts/dev-verify-domain.ts",
+		"domain-connect:key": "bun scripts/domain-connect-key.ts",
 		"docker:build": "docker compose build",
 		"docker:up": "docker compose up -d --build",
 		"docker:down": "docker compose down",
