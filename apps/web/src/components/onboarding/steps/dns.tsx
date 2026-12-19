@@ -28,8 +28,9 @@ import { ease, useReducedMotion } from "@/components/motion";
 import { unbroken } from "@/lib/format";
 import { client } from "@/utils/orpc";
 
+import { AutoSetupCard, autoHost } from "../auto-setup";
 import { useFlow } from "../flow";
-import { Note, StepFrame } from "../frame";
+import { Note, Num, StepFrame } from "../frame";
 import {
 	type CheckedRecord,
 	type DomainCheck,
@@ -38,7 +39,8 @@ import {
 	SENDING_WAIT,
 	sendingWait,
 } from "../model";
-import { useCheck } from "../queries";
+import { useAutoSetup, useCheck, useCheckNow } from "../queries";
+import { Fastest } from "../setup-card";
 import { ProviderHelp } from "./ownership";
 
 /**
@@ -63,6 +65,8 @@ export function DnsStep() {
 	const { facts, go, back, finishLater, finishing } = useFlow();
 	const domain = facts.domain;
 	const check = useCheck(domain?.id ?? null, { watch: "records" });
+	const autoSetup = useAutoSetup(domain);
+	const checkNow = useCheckNow("check", domain?.id ?? "");
 	const [showOptional, setShowOptional] = useState(false);
 	if (!domain) return null;
 
@@ -83,6 +87,8 @@ export function DnsStep() {
 	const stale = oldRecords(records);
 	const dns = domain.providers.dns;
 	const mail = domain.providers.mail;
+	const setup = autoSetup.data?.ok ? autoSetup.data.data : null;
+	const auto = autoHost(setup);
 
 	return (
 		<StepFrame
@@ -94,9 +100,11 @@ export function DnsStep() {
 			description={
 				all
 					? "Mail for your domain now comes here. One last thing: try it."
-					: dns?.zoneImport
-						? `${dns.name} can import all of them from one file. Or add them one by one.`
-						: "Add these records where you manage DNS. You can keep this page open; each one ticks off when we find it."
+					: auto
+						? `${auto} can take every record in one go. Or add them one by one.`
+						: dns?.zoneImport
+							? `${dns.name} can import all of them from one file. Or add them one by one.`
+							: "Add these records where you manage DNS. You can keep this page open; each one ticks off when we find it."
 			}
 			onBack={back}
 			onSubmit={() => go("test")}
@@ -124,8 +132,19 @@ export function DnsStep() {
 				records={required}
 			/>
 
+			{setup ? (
+				<AutoSetupCard
+					setup={setup}
+					step="dns"
+					domain={domain}
+					settled={all}
+					onApplied={checkNow}
+				/>
+			) : null}
+
 			{dns?.zoneImport ? (
 				<ImportCard
+					fastest={!auto}
 					domainId={domain.id}
 					host={dns.name}
 					path={dns.zoneImport.path}
@@ -291,6 +310,7 @@ function Progress({
 }
 
 function ImportCard({
+	fastest,
 	domainId,
 	host,
 	path,
@@ -298,6 +318,8 @@ function ImportCard({
 	url,
 	tips,
 }: {
+	/** No quicker way is on offer above it. */
+	fastest: boolean;
 	domainId: string;
 	host: string;
 	path: string;
@@ -320,10 +342,14 @@ function ImportCard({
 	return (
 		<div className="border-border bg-panel rounded-xl border">
 			<div className="border-border flex items-center gap-2 border-b px-4 py-3">
-				<p className="text-[14px] font-medium">Import them in one go</p>
-				<span className="bg-brand/12 text-brand ml-auto rounded-md px-2 py-0.5 text-[11.5px] font-medium">
-					Fastest
-				</span>
+				<p className="text-[14px] font-medium">
+					{fastest ? "Import them in one go" : "Or import them from a file"}
+				</p>
+				{fastest ? (
+					<span className="ml-auto">
+						<Fastest />
+					</span>
+				) : null}
 			</div>
 			<ol className="flex flex-col gap-4 px-4 py-4 text-[13.5px]">
 				<li className="flex gap-3">
@@ -382,14 +408,6 @@ function ImportCard({
 				) : null}
 			</ol>
 		</div>
-	);
-}
-
-function Num({ n }: { n: number }) {
-	return (
-		<span className="bg-primary text-primary-foreground grid size-6 shrink-0 place-items-center rounded-full text-[12px] font-medium">
-			{n}
-		</span>
 	);
 }
 
