@@ -325,13 +325,14 @@ export const domainsRouter = {
 				.select({ workspaceId: domain.workspaceId, serverId: domain.serverId })
 				.from(domain)
 				.where(eq(domain.name, input.name));
-			// A claim nobody has proven does not block anyone.
+			// A claim nobody has proven does not block anyone, and once another
+			// workspace proves a name, this workspace's own claim cannot win.
 			const availability: "available" | "yours" | "taken" = claims.some(
-				(claim) => claim.workspaceId === context.workspace.id,
+				(claim) => claim.serverId && claim.workspaceId !== context.workspace.id,
 			)
-				? "yours"
-				: claims.some((claim) => claim.serverId)
-					? "taken"
+				? "taken"
+				: claims.some((claim) => claim.workspaceId === context.workspace.id)
+					? "yours"
 					: "available";
 			const zone = await zoneOf(input.name);
 			return {
