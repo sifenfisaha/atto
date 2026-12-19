@@ -82,6 +82,21 @@ export function recordProgress(check: DomainCheck | undefined) {
 	};
 }
 
+/**
+ * What a record does, in the word mail people use for it: MX, SPF, DKIM
+ * (the mail server's TXT keys and Amazon SES's CNAMEs alike) or DMARC.
+ */
+export function recordKind(record: {
+	type: string;
+	name: string;
+	value: string;
+}) {
+	if (record.name.includes("._domainkey.")) return "DKIM";
+	if (record.name.startsWith("_dmarc.")) return "DMARC";
+	if (record.type === "TXT" && /^v=spf1\b/i.test(record.value)) return "SPF";
+	return record.type;
+}
+
 /** The host label to type at a DNS host: blank or "@" for the zone apex. */
 export function hostFor(host: string, providers: Providers | null) {
 	const apex = host === "@" || host === "";

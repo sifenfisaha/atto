@@ -13,6 +13,7 @@ import {
 	dnsHostLabel,
 	indexOf,
 	parseDomain,
+	recordKind,
 	recordProgress,
 	type StepId,
 } from "./model";
@@ -106,6 +107,10 @@ function Preview() {
 	});
 	const result = check.data?.ok ? check.data.data : undefined;
 	const progress = recordProgress(result);
+	// The domain's records as soon as it has them, with their status once checked.
+	const records = (result?.records ?? facts.domain?.records ?? []).filter(
+		(record) => record.required,
+	);
 
 	const created = facts.addresses.map((address) => ({
 		key: address.id,
@@ -222,41 +227,37 @@ function Preview() {
 								</span>
 							) : null}
 						</div>
-						{result ? (
-							<div className="flex flex-wrap gap-1.5">
-								{result.records
-									.filter((record) => record.required)
-									.map((record, index) => (
+						<div className="flex flex-wrap gap-1.5">
+							{records.length
+								? records.map((record) => {
+										const found =
+											"status" in record && record.status === "verified";
+										return (
+											<span
+												key={`${record.type}-${record.name}`}
+												className={cn(
+													"inline-flex h-6 items-center gap-1 rounded-md border px-1.5 font-mono text-[11px] font-medium transition-colors duration-500",
+													found
+														? "border-success/30 bg-success/10 text-success"
+														: "border-border text-muted-foreground border-dashed",
+												)}
+											>
+												{found ? (
+													<Check className="size-3" strokeWidth={2.75} />
+												) : null}
+												{recordKind(record)}
+											</span>
+										);
+									})
+								: ["MX", "SPF", "DKIM", "DMARC"].map((kind) => (
 										<span
-											// biome-ignore lint/suspicious/noArrayIndexKey: records keep their order
-											key={index}
-											className={cn(
-												"inline-flex h-6 items-center gap-1 rounded-md border px-1.5 font-mono text-[11px] font-medium transition-colors duration-500",
-												record.status === "verified"
-													? "border-success/30 bg-success/10 text-success"
-													: "border-border text-muted-foreground border-dashed",
-											)}
+											key={kind}
+											className="border-border text-subtle inline-flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-[11px]"
 										>
-											{record.status === "verified" ? (
-												<Check className="size-3" strokeWidth={2.75} />
-											) : null}
-											{record.type}
+											{kind}
 										</span>
 									))}
-							</div>
-						) : (
-							<div className="flex gap-1.5">
-								{["MX", "TXT", "TXT", "CNAME"].map((type, index) => (
-									<span
-										// biome-ignore lint/suspicious/noArrayIndexKey: placeholders
-										key={index}
-										className="border-border text-subtle inline-flex h-6 items-center rounded-md border border-dashed px-1.5 font-mono text-[11px]"
-									>
-										{type}
-									</span>
-								))}
-							</div>
-						)}
+						</div>
 					</PreviewSection>
 
 					<PreviewSection id="inbox" active={section === "inbox"}>
