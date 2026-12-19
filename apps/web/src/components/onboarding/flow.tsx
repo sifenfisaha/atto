@@ -68,8 +68,9 @@ type Flow = {
 	live: Live;
 	setLive: (update: (live: Live) => Live) => void;
 	/**
-	 * A Cloudflare API token pasted during this visit, so one paste sets the
-	 * ownership record and the mail records. It is held here and nowhere else.
+	 * A Cloudflare API token pasted during this visit for this domain, so one
+	 * paste sets the ownership record and the mail records. It is held here and
+	 * nowhere else.
 	 * It never goes into storage, the address or a query cache, and it is gone
 	 * when the setup closes.
 	 */
@@ -185,20 +186,30 @@ function Flow({ facts }: { facts: Facts }) {
 
 	const [drafts, setDrafts] = useState<Drafts>({ domain: "", addresses: [] });
 	const [live, setLive] = useState<Live>({ arrival: null, sentTo: null });
-	const [cloudflareKey, setCloudflareKey] = useState<string | null>(null);
-	const connectReturn =
-		params.get("step") === step &&
-		(params.has("connected") || params.has("error"))
-			? { error: params.get("error") }
-			: null;
+	const [heldKey, setHeldKey] = useState<{
+		domainId: string;
+		key: string;
+	} | null>(null);
+	const domainId = facts.domain?.id ?? null;
+	// How the DNS host's page ended, read once: a refresh doesn't show it again.
+	const [returned, setReturned] = useState(() =>
+		params.has("connected") || params.has("error")
+			? { step: params.get("step"), error: params.get("error") }
+			: null,
+	);
+	useEffect(() => {
+		const search = new URLSearchParams(window.location.search);
+		if (!search.has("connected") && !search.has("error")) return;
+		search.delete("connected");
+		search.delete("error");
+		window.history.replaceState(null, "", `?${search}`);
+	}, []);
 
 	const go = (next: StepId) => {
 		const search = new URLSearchParams(window.location.search);
 		search.set("step", next);
-		// How the DNS host's page ended belongs to the step it came back to.
-		search.delete("connected");
-		search.delete("error");
 		window.history.pushState(null, "", `?${search}`);
+		setReturned(null);
 	};
 
 	const complete = useMutation({
@@ -228,9 +239,11 @@ function Flow({ facts }: { facts: Facts }) {
 		setDrafts,
 		live,
 		setLive,
-		cloudflareKey,
-		setCloudflareKey,
-		connectReturn,
+		// A token pasted for one domain is never offered to another.
+		cloudflareKey: heldKey?.domainId === domainId ? heldKey.key : null,
+		setCloudflareKey: (key) =>
+			setHeldKey(key && domainId ? { domainId, key } : null),
+		connectReturn: returned?.step === step ? { error: returned.error } : null,
 	};
 
 	const View = STEP_VIEWS[step];
@@ -241,7 +254,7 @@ function Flow({ facts }: { facts: Facts }) {
 				stage={<OnboardingStage />}
 				band={<OnboardingBand />}
 				onboarded={facts.onboarded}
-				onSignOut={() => setCloudflareKey(null)}
+				onSignOut={() => setHeldKey(null)}
 			>
 				<StepProgress step={step} />
 				<div className="relative">
