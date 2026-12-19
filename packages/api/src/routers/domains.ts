@@ -14,6 +14,16 @@ import { ORPCError } from "@orpc/server";
 import { and, asc, count, eq, isNotNull, isNull, like, ne } from "drizzle-orm";
 import { z } from "zod";
 
+import type {
+	AutoSetup,
+	CloudflareApplied,
+	CloudflarePreview,
+} from "../auto-setup";
+import {
+	applyCloudflare,
+	cloudflareKeyUrl,
+	previewCloudflare,
+} from "../cloudflare";
 import type { Context, MailConfig } from "../context";
 import {
 	checkRecords,
@@ -22,6 +32,7 @@ import {
 	hostIn,
 	zoneOf,
 } from "../dns";
+import { connectLink } from "../domain-connect";
 import { workspaceProcedure } from "../index";
 import { assertActive } from "../limits";
 import { adminClient } from "../mail";
@@ -228,6 +239,48 @@ export async function describeDomains(
 }
 
 export type DomainItem = Awaited<ReturnType<typeof describeDomains>>[number];
+
+/**
+ * The records a domain needs at its DNS host now: the ownership record until
+ * ownership is proven, then every record the mail server and Amazon SES list.
+ */
+async function recordsToPublish(
+	context: { mail: MailConfig },
+	row: DomainRow,
+): Promise<DnsRecord[]> {
+	const server = row.serverId
+		? (await listDomains(adminClient(context.mail))).find(
+				(d) => d.id === row.serverId,
+			)
+		: undefined;
+	if (!server)
+		return [
+			{
+				name: `${VERIFY_LABEL}.${row.name}`,
+				host: VERIFY_LABEL,
+				type: "TXT",
+				value: verifyValue(row.verifyToken),
+				priority: null,
+				purpose: "Domain ownership",
+				required: true,
+			},
+		];
+	return listedRecords(
+		context.mail,
+		server,
+		row.name,
+		context.mail.ses ? await sendingDomain(context.mail.ses, row.name) : null,
+	);
+}
+
+/** A Cloudflare API token as Cloudflare issues it. */
+const cloudflareKey = z
+	.string()
+	.trim()
+	.regex(
+		/^[A-Za-z0-9_-]{30,80}$/,
+		"That doesn't look like a Cloudflare API token",
+	);
 
 const takenMessage = (name: string) =>
 	`${name} is already set up on ${PRODUCT} by another account. If it is yours, contact support.`;
@@ -465,6 +518,63 @@ export const domainsRouter = {
 		}),
 
 	/**
+	 * How the records the domain needs now can be set without copying them:
+	 * the DNS host's own one-click page, a pasted Cloudflare key, or by hand.
+	 */
+	autoSetup: workspaceProcedure
+		.input(z.object({ id: z.string() }))
+		.handler(async ({ context, input }): Promise<AutoSetup> => {
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			const zone = await zoneOf(row.name);
+			if (context.mail.domainConnect) {
+				const step = row.serverId ? "dns" : "ownership";
+				const link = await connectLink(context.mail.domainConnect, {
+					zone,
+					domainName: row.name,
+					records: await recordsToPublish(context, row),
+					redirectUri: `${context.mail.appUrl}/onboarding?step=${step}&domain=${row.id}&connected=1`,
+				}).catch((error) => {
+					console.error(`Domain Connect lookup for ${row.name} failed`, error);
+					return null;
+				});
+				if (link) return { kind: "connect", ...link };
+			}
+			const providers = await detectProviders(
+				row.name,
+				zone,
+				await serviceMailHost(context.mail),
+			);
+			return providers.dns?.id === "cloudflare"
+				? { kind: "cloudflare-key", keyUrl: cloudflareKeyUrl(row.name) }
+				: { kind: "manual" };
+		}),
+
+	/** What a pasted Cloudflare key would change in the domain's zone. Changes nothing. */
+	cloudflarePreview: workspaceProcedure
+		.input(z.object({ id: z.string(), key: cloudflareKey }))
+		.handler(async ({ context, input }): Promise<CloudflarePreview> => {
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			return previewCloudflare(
+				input.key,
+				row.name,
+				await recordsToPublish(context, row),
+			);
+		}),
+
+	/** Applies the domain's records in Cloudflare with a pasted key. The key is not kept. */
+	cloudflareApply: workspaceProcedure
+		.input(z.object({ id: z.string(), key: cloudflareKey }))
+		.handler(async ({ context, input }): Promise<CloudflareApplied> => {
+			const row = await findDomain(context.db, context.workspace.id, input.id);
+			assertActive(context.workspace);
+			return applyCloudflare(
+				input.key,
+				row.name,
+				await recordsToPublish(context, row),
+			);
+		}),
+
+	/**
 	 * The domain's records as a BIND zone file, for DNS hosts that import one.
 	 * Before ownership is proven that is the ownership record alone.
 	 */
@@ -472,34 +582,9 @@ export const domainsRouter = {
 		.input(z.object({ id: z.string() }))
 		.handler(async ({ context, input }) => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
-			const server = row.serverId
-				? (await listDomains(adminClient(context.mail))).find(
-						(d) => d.id === row.serverId,
-					)
-				: undefined;
-			const records: DnsRecord[] = server
-				? listedRecords(
-						context.mail,
-						server,
-						row.name,
-						context.mail.ses
-							? await sendingDomain(context.mail.ses, row.name)
-							: null,
-					)
-				: [
-						{
-							name: `${VERIFY_LABEL}.${row.name}`,
-							host: VERIFY_LABEL,
-							type: "TXT",
-							value: verifyValue(row.verifyToken),
-							priority: null,
-							purpose: "Domain ownership",
-							required: true,
-						},
-					];
 			return {
 				filename: `${row.name}.zone`,
-				content: toZoneFile(row.name, records),
+				content: toZoneFile(row.name, await recordsToPublish(context, row)),
 			};
 		}),
 
