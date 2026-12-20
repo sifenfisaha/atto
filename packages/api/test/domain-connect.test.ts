@@ -19,10 +19,10 @@ import {
 	connectLink,
 	createDomainConnectConfig,
 	type DomainConnectConfig,
-	discoveryNetwork,
 	publicKeyRecords,
 	TEMPLATE,
 } from "../src/domain-connect";
+import { network } from "../src/network";
 
 const TEMPLATE_FILE = new URL(
 	"../../../domain-connect/atto.seefun.dev.mail.json",
@@ -311,7 +311,7 @@ beforeAll(() => {
 		},
 	) as unknown as Mock<Resolver["resolveTxt"]>;
 	// The stand-in listens on 127.0.0.1, which discovery refuses by default.
-	discoveryNetwork.allowInternal = true;
+	network.allowInternal = true;
 	// Trust the stand-in's self-signed certificate for this file only.
 	tlsCheck = process.env.NODE_TLS_REJECT_UNAUTHORIZED;
 	process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
@@ -320,7 +320,7 @@ beforeAll(() => {
 afterAll(() => {
 	standIn.stop(true);
 	txtSpy.mockRestore();
-	discoveryNetwork.allowInternal = false;
+	network.allowInternal = false;
 	if (tlsCheck === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED;
 	else process.env.NODE_TLS_REJECT_UNAUTHORIZED = tlsCheck;
 	rmSync(certDir, { recursive: true, force: true });
@@ -672,13 +672,13 @@ describe("discovery", () => {
 
 	test("never asks a host inside a private network", async () => {
 		const zone = "private.example";
-		discoveryNetwork.allowInternal = false;
+		network.allowInternal = false;
 		try {
 			expect(
 				await link(mailRecords(zone), zone, zone).catch(() => null),
 			).toBeNull();
 		} finally {
-			discoveryNetwork.allowInternal = true;
+			network.allowInternal = true;
 		}
 		expect(requests.some((path) => path.includes(zone))).toBe(false);
 	});
