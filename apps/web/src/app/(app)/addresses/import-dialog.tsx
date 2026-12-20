@@ -69,10 +69,9 @@ function ImportForm({
 		>
 			<ModalBody>
 				<p className="text-muted-foreground text-[13px] leading-relaxed">
-					Atto copies every folder from your old host into{" "}
-					{unbroken(address.email)}, with its dates and read and flagged state.
-					Your old mail stays where it is, and running this again skips anything
-					already here.
+					Atto copies every folder from your old host, with its dates and read
+					and flagged state. Your old mail stays where it is, and running this
+					again skips anything already here.
 				</p>
 				<div className="grid grid-cols-[minmax(0,1fr)_88px] gap-3">
 					<Field label="Old mail server">
@@ -253,7 +252,7 @@ export function ImportDialog({
 											: `${job.error} ${summary(job)} so far.`}
 							</p>
 						</div>
-						<Progress job={job} />
+						{job.folders.length ? <Progress job={job} /> : null}
 						{job.problems.length ? (
 							<ul className="text-muted-foreground list-disc pl-5 text-[12.5px]">
 								{job.problems.map((problem) => (
