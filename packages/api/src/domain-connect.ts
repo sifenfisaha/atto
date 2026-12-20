@@ -1,11 +1,10 @@
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
-import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
 
 import type { DnsRecord } from "@mail/jmap/admin";
 import { z } from "zod";
 
 import { publicResolver } from "./dns";
+import { assertPublic } from "./network";
 
 /**
  * Domain Connect's synchronous flow (draft-ietf-dconn-domainconnect): Atto
@@ -415,50 +414,6 @@ const MAX_BODY = 64 * 1024;
 const FOUND_TTL = 10 * 60_000;
 const FAILED_TTL = 60_000;
 const hosts = new Map<string, { host: ConnectHost | null; until: number }>();
-
-/** Networks a customer's zone must not send Atto's server into. */
-const INTERNAL = new BlockList();
-for (const [network, bits] of [
-	["0.0.0.0", 8],
-	["10.0.0.0", 8],
-	["100.64.0.0", 10],
-	["127.0.0.0", 8],
-	["169.254.0.0", 16],
-	["172.16.0.0", 12],
-	["192.168.0.0", 16],
-] as const)
-	INTERNAL.addSubnet(network, bits, "ipv4");
-for (const [network, bits] of [
-	["::", 128],
-	["::1", 128],
-	["fc00::", 7],
-	["fe80::", 10],
-] as const)
-	INTERNAL.addSubnet(network, bits, "ipv6");
-
-/** Tests turn this on to reach their stand-in on 127.0.0.1. */
-export const discoveryNetwork = { allowInternal: false };
-
-/**
- * Refuses a host that resolves into a private network. Anyone who signs up
- * controls their zone's `_domainconnect` record, and with it where these
- * requests go, so the spec asks to keep them out of the server's own network.
- */
-async function assertPublic(url: string) {
-	if (discoveryNetwork.allowInternal) return;
-	const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
-	const family = isIP(host);
-	const addresses = family
-		? [{ address: host, family }]
-		: await lookup(host, { all: true, verbatim: true });
-	for (const { address, family } of addresses) {
-		const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
-		const internal = mapped
-			? INTERNAL.check(mapped, "ipv4")
-			: INTERNAL.check(address, family === 6 ? "ipv6" : "ipv4");
-		if (internal) throw new Error(`${host} points into a private network`);
-	}
-}
 
 /**
  * Fetches a URL the customer's zone pointed at, so bounded as the spec asks:

@@ -4,7 +4,7 @@ import {
 	workspaceMember,
 } from "@mail/db/schema/workspace";
 import { JmapError } from "@mail/jmap/client";
-import { ORPCError, os } from "@orpc/server";
+import { ORPCError, os, ValidationError } from "@orpc/server";
 import { asc, eq } from "drizzle-orm";
 
 import type { Context } from "./context";
@@ -97,3 +97,20 @@ export const adminProcedure = protectedProcedure.use(
 		return next();
 	},
 );
+
+/**
+ * Logs a failed call. A call whose input was refused is logged without the
+ * input, which oRPC keeps on the error: the mail import form's holds a
+ * password.
+ */
+export function logError(error: unknown) {
+	if (error instanceof ORPCError && error.cause instanceof ValidationError) {
+		const issues = error.cause.issues.map(
+			(issue) =>
+				`${(issue.path ?? []).map((part) => (typeof part === "object" ? part.key : part)).join(".")}: ${issue.message}`,
+		);
+		console.error(`${error.message}: ${issues.join("; ")}`);
+		return;
+	}
+	console.error(error);
+}

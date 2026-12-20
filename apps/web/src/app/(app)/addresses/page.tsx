@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	AtSign,
 	Globe,
+	HardDriveDownload,
 	ImagePlus,
 	Inbox,
 	MoreHorizontal,
@@ -38,6 +39,8 @@ import {
 } from "@/components/ui";
 import { formatBytes } from "@/lib/format";
 import { orpc } from "@/utils/orpc";
+
+import { ImportDialog } from "./import-dialog";
 
 type DomainOption = { id: string; name: string };
 
@@ -396,7 +399,7 @@ function Addresses() {
 
 	const [creating, setCreating] = useState(searchParams.get("new") === "1");
 	const [dialog, setDialog] = useState<{
-		kind: "alias" | "rename" | "delete" | "picture";
+		kind: "alias" | "rename" | "delete" | "picture" | "import";
 		address: MailAddress;
 	} | null>(null);
 	const setAliases = useMutation(
@@ -570,6 +573,12 @@ function Addresses() {
 										<Pencil />
 										Change display name
 									</MenuItem>
+									<MenuItem
+										onClick={() => setDialog({ kind: "import", address })}
+									>
+										<HardDriveDownload />
+										Import old mail
+									</MenuItem>
 									<MenuSeparator />
 									<MenuItem
 										danger
@@ -612,6 +621,12 @@ function Addresses() {
 						addresses.find((a) => a.id === dialog.address.id)?.image ?? null
 					}
 					onChanged={() => refresh()}
+				/>
+			) : null}
+			{dialog?.kind === "import" ? (
+				<ImportDialog
+					address={dialog.address}
+					onClose={() => setDialog(null)}
 				/>
 			) : null}
 			{dialog?.kind === "delete" ? (
