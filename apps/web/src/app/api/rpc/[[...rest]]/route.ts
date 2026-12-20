@@ -1,3 +1,4 @@
+import { logError } from "@mail/api";
 import { appRouter } from "@mail/api/routers/index";
 import { OpenAPIHandler } from "@orpc/openapi/fetch";
 import { OpenAPIReferencePlugin } from "@orpc/openapi/plugins";
@@ -9,11 +10,7 @@ import type { NextRequest } from "next/server";
 import { createContext } from "../../../../context";
 
 const rpcHandler = new RPCHandler(appRouter, {
-	interceptors: [
-		onError((error) => {
-			console.error(error);
-		}),
-	],
+	interceptors: [onError(logError)],
 });
 const apiHandler = new OpenAPIHandler(appRouter, {
 	plugins: [
@@ -21,11 +18,7 @@ const apiHandler = new OpenAPIHandler(appRouter, {
 			schemaConverters: [new ZodToJsonSchemaConverter()],
 		}),
 	],
-	interceptors: [
-		onError((error) => {
-			console.error(error);
-		}),
-	],
+	interceptors: [onError(logError)],
 });
 
 async function handleRequest(req: NextRequest) {

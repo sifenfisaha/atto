@@ -19,6 +19,7 @@
 		"@orpc/zod": "catalog:",
 		"aws4fetch": "^1.0.20",
 		"drizzle-orm": "catalog:",
+		"imapflow": "^2.15.1",
 		"zod": "catalog:"
 	},
 	"devDependencies": {

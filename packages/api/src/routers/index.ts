@@ -4,6 +4,7 @@ import { publicProcedure } from "../index";
 import { addressesRouter } from "./addresses";
 import { domainsRouter } from "./domains";
 import { mailRouter } from "./mail";
+import { mailImportRouter } from "./mail-import";
 import { onboardingRouter } from "./onboarding";
 import {
 	accessRouter,
@@ -21,6 +22,7 @@ export const appRouter = {
 	addresses: addressesRouter,
 	domains: domainsRouter,
 	mail: mailRouter,
+	mailImport: mailImportRouter,
 	admin: adminRouter,
 };
 export type AppRouter = typeof appRouter;

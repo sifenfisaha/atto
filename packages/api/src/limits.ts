@@ -113,15 +113,25 @@ export const sentLastDay = (db: Database, workspaceId: string) =>
  * restarts, which is fine for slowing down a script hammering a form.
  */
 const hits = new Map<string, number[]>();
-export function assertRate(key: string, max: number, windowMs: number) {
+
+/** Refuses once `key` has `max` hits inside the window, without adding one. */
+export function assertUnderRate(key: string, max: number, windowMs: number) {
 	const now = Date.now();
 	const recent = (hits.get(key) ?? []).filter((time) => now - time < windowMs);
+	hits.set(key, recent);
 	if (recent.length >= max) {
 		throw new ORPCError("TOO_MANY_REQUESTS", {
 			message: "Too many attempts. Try again later.",
 		});
 	}
-	recent.push(now);
-	hits.set(key, recent);
+}
+
+export function recordHit(key: string) {
 	if (hits.size > 5000) hits.clear();
+	hits.set(key, [...(hits.get(key) ?? []), Date.now()]);
+}
+
+export function assertRate(key: string, max: number, windowMs: number) {
+	assertUnderRate(key, max, windowMs);
+	recordHit(key);
 }
