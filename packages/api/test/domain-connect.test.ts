@@ -211,6 +211,8 @@ let certDir: string;
 let txtSpy: Mock<Resolver["resolveTxt"]>;
 let tlsCheck: string | undefined;
 const requests: string[] = [];
+/** TXT values public DNS already holds at a name, or a lookup that times out. */
+const published = new Map<string, string[] | "timeout">();
 
 const settings = (port: number, overrides: Record<string, unknown> = {}) => ({
 	providerId: "standin.example",
@@ -299,6 +301,12 @@ beforeAll(() => {
 	]);
 	txtSpy = spyOn(Resolver.prototype, "resolveTxt").mockImplementation(
 		async (name: string) => {
+			const values = published.get(name);
+			if (values === "timeout")
+				throw Object.assign(new Error(`queryTxt ETIMEOUT ${name}`), {
+					code: "ETIMEOUT",
+				});
+			if (values) return values.map((value) => [value]);
 			const zone = name.replace(/^_domainconnect\./, "");
 			if (!zones.has(zone))
 				throw Object.assign(new Error(`queryTxt ENOTFOUND ${name}`), {
@@ -699,4 +707,61 @@ describe("discovery", () => {
 		expect(await link(mailRecords(zone), zone, zone)).toBeNull();
 		expect(Date.now() - started).toBeLessThan(4500);
 	}, 10_000);
+});
+
+describe("TXT records already published", () => {
+	const zone = "supported.example";
+	const at = (label: string, values: string[] | "timeout") =>
+		published.set(`${label}.${zone}`, values);
+
+	// Cloudflare ignores txtConflictMatchingMode, so it would add ours beside
+	// these, and two DMARC policies count as none.
+	for (const [what, label, value] of [
+		["an older DMARC policy", "_dmarc", "v=DMARC1; p=none"],
+		[
+			"another TLS reporting address",
+			"_smtp._tls",
+			"v=TLSRPTv1; rua=mailto:tls@elsewhere.example",
+		],
+	] as const)
+		test(`gives no link next to ${what}`, async () => {
+			at(label, [value]);
+			try {
+				expect(await link(mailRecords(zone))).toBeNull();
+			} finally {
+				published.clear();
+			}
+		});
+
+	test("gives no link when DNS does not answer for a name the template writes", async () => {
+		at("_dmarc", "timeout");
+		try {
+			expect(await link(mailRecords(zone))).toBeNull();
+		} finally {
+			published.clear();
+		}
+	});
+
+	test("still links when the zone already holds our exact values", async () => {
+		at("_dmarc", [`v=DMARC1; p=reject; rua=mailto:postmaster@${zone}`]);
+		at("_smtp._tls", [`v=TLSRPTv1; rua=mailto:postmaster@${zone}`]);
+		try {
+			expect(await link(mailRecords(zone))).not.toBeNull();
+		} finally {
+			published.clear();
+		}
+	});
+
+	test("still links next to other SPF rules or another kind of TXT, which SPFM and DNS keep apart", async () => {
+		published.set(zone, [
+			"v=spf1 include:_spf.google.com ~all",
+			"google-site-verification=abc",
+		]);
+		at("_dmarc", ["some-other-service=1"]);
+		try {
+			expect(await link(mailRecords(zone))).not.toBeNull();
+		} finally {
+			published.clear();
+		}
+	});
 });

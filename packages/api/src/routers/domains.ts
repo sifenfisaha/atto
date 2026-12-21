@@ -534,9 +534,19 @@ export const domainsRouter = {
 		.handler(async ({ context, input }): Promise<AutoSetup> => {
 			const row = await findDomain(context.db, context.workspace.id, input.id);
 			const zone = await zoneOf(row.name);
+			const step = row.serverId ? "dns" : "ownership";
+			const providers = await detectProviders(
+				row.name,
+				zone,
+				await serviceMailHost(context.mail),
+			);
 			const config = context.mail.domainConnect;
-			if (config) {
-				const step = row.serverId ? "dns" : "ownership";
+			// Cloudflare locks the MX records Email Routing adds until Email
+			// Routing is off, which only its API can do, so those zones get the
+			// key flow, which turns it off first.
+			const routed =
+				step === "dns" && providers.mail?.id === "cloudflare-email-routing";
+			if (config && !routed) {
 				// Any failure here, Amazon SES's included, leaves the other routes.
 				const link = await recordsToPublish(context, row)
 					.then((records) =>
@@ -548,16 +558,14 @@ export const domainsRouter = {
 						}),
 					)
 					.catch((error) => {
-						console.error(`Domain Connect lookup for ${row.name} failed`, error);
+						console.error(
+							`Domain Connect lookup for ${row.name} failed`,
+							error,
+						);
 						return null;
 					});
 				if (link) return { kind: "connect", ...link };
 			}
-			const providers = await detectProviders(
-				row.name,
-				zone,
-				await serviceMailHost(context.mail),
-			);
 			return providers.dns?.id === "cloudflare"
 				? { kind: "cloudflare-key", keyUrl: cloudflareKeyUrl(row.name) }
 				: { kind: "manual" };
