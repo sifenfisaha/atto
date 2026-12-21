@@ -164,7 +164,7 @@ export function createDomainConnectConfig(
 		throw new Error("DOMAIN_CONNECT_PRIVATE_KEY must be an RSA key (RS256).");
 	if (!KEY_LABEL.test(keyId))
 		throw new Error(
-			`DOMAIN_CONNECT_KEY_ID must be one DNS label, like _dcpubkeyv1, not "${keyId}".`,
+			`DOMAIN_CONNECT_KEY_ID must be one DNS label, like _dck1, not "${keyId}".`,
 		);
 	return {
 		privateKey: key.export({ type: "pkcs8", format: "pem" }).toString(),
