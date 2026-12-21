@@ -3,7 +3,7 @@ import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import type { DnsRecord } from "@mail/jmap/admin";
 import { z } from "zod";
 
-import { publicResolver } from "./dns";
+import { checkRecords, publicResolver } from "./dns";
 import { assertPublic } from "./network";
 
 /**
@@ -520,10 +520,33 @@ async function connectHost(zone: string): Promise<ConnectHost | null> {
 	return host;
 }
 
+const SPF = /^v=spf1(\s|$)/i;
+
+/**
+ * Whether a TXT record of ours would land beside one already published that
+ * does the same job, such as an older DMARC policy. The template asks hosts
+ * to replace it (`txtConflictMatchingMode`), but Cloudflare ignores that and
+ * only counts an identical value as a conflict. It would publish a second
+ * DMARC policy, and receivers apply none when there are two, so the domain
+ * would never check out. SPF is exempt: SPFM merges into the policy already
+ * there. A name DNS does not answer for counts as in the way.
+ */
+async function txtInTheWay(records: DnsRecord[]): Promise<boolean> {
+	const checks = await checkRecords(
+		records.filter(
+			(record) => record.type === "TXT" && !SPF.test(record.value),
+		),
+	);
+	return checks.some(
+		(check) => check.status === "mismatch" || check.status === "unknown",
+	);
+}
+
 /**
  * A signed link to the DNS host's own page that applies Atto's template for
  * these records. Null when the host has no Domain Connect, has not onboarded
- * the template, or the records do not fit the template.
+ * the template, the records do not fit the template, or the zone holds a TXT
+ * record the host would leave beside ours.
  */
 export async function connectLink(
 	config: DomainConnectConfig,
@@ -541,7 +564,7 @@ export async function connectLink(
 	const match = scope && matchTemplate(input.records, scope);
 	if (!scope || !match) return null;
 	const host = await connectHost(scope.domain);
-	if (!host) return null;
+	if (!host || (await txtInTheWay(input.records))) return null;
 	return {
 		provider: host.provider,
 		url: applyUrl(config, host.urlSyncUX, scope, match, input.redirectUri),
