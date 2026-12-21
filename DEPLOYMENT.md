@@ -142,6 +142,12 @@ Optional, for Amazon SES (the keys of the IAM user `atto-app`): `AWS_SES_REGION`
 domains with SES and does not check senders. See
 [Outgoing mail (Amazon SES)](#outgoing-mail-amazon-ses).
 
+Optional, for one-click DNS setup: `DOMAIN_CONNECT_PRIVATE_KEY` and `DOMAIN_CONNECT_KEY_ID`. See
+[One-click DNS setup (Domain Connect)](#one-click-dns-setup-domain-connect).
+
+Wrap a value that contains a backslash in single quotes. systemd reads this file through
+`EnvironmentFile=`, and it drops the backslash from an unquoted `\n`.
+
 `BETTER_AUTH_SECRET` also encrypts the stored mailbox passwords. If it is lost or changed, the app
 can no longer open existing addresses. Keep a copy of `.env.production` somewhere safe.
 
@@ -357,6 +363,28 @@ through aligned SPF.
 - SES replaces the `Message-ID` header with its own value, so a reply from outside points at an
   id the mail server never stored. To keep such replies in their thread, the app also puts each
   message's own id in its `References` header, which replies copy.
+
+## One-click DNS setup (Domain Connect)
+
+When a customer's DNS host has onboarded Atto's template, onboarding links to that host's own
+page. The page lists the records, the customer approves, and the host sends them back. The app
+signs each link, and the host checks the signature against a public key in DNS.
+
+- **Signing key:** `DOMAIN_CONNECT_PRIVATE_KEY` in `.env.production`, an RSA PKCS#8 PEM on one line
+  with `\n` for line breaks, in single quotes. `DOMAIN_CONNECT_KEY_ID=_dcpubkeyv1`. The app will
+  not start with a value it cannot read.
+- **Public key:** two TXT records at `_dcpubkeyv1.atto.seefun.dev`, `p=1,a=RS256,d=…` and
+  `p=2,a=RS256,d=…`. `publicKeyRecords` in `packages/api/src/domain-connect.ts` prints them from
+  the private key. A new key needs new records here before the app uses it.
+- **Template:** `domain-connect/atto.seefun.dev.mail.json`, published in
+  [Domain-Connect/Templates](https://github.com/Domain-Connect/Templates). A change needs a
+  higher `version`, a pull request there, and the same change in `TEMPLATE` (a test keeps the
+  two equal).
+- **Cloudflare** applies a template only after onboarding it. Email
+  `domain-connect@cloudflare.com` with the template's link, the public key's name, an SVG logo
+  and the default proxy status: DNS only, because the DKIM records are CNAMEs. Until then, and
+  for a zone with an older DMARC record or with Email Routing, Cloudflare customers get the
+  pasted API token flow.
 
 ## Open items
 
